@@ -3,7 +3,7 @@
 What comes after the reels proof of concept (`o1-reels-spec.md`): one test reel in which she stands in front of a
 giant screen playing a feed of reels, watches them over her shoulder, reacts to the camera and swipes to the next
 one. Her motion is written fresh for this reel, not taken from the clip library.
-Nov 12, 2026. Status: built Nov 12 to the preview, waiting for Ethan's review of `renders/reels/scroll_test/preview.mp4`.
+Nov 12, 2026. Status: built to the preview; Ethan reviewed it Nov 12 and the next stage is the room reel (`o1-room-reel-spec.md`).
 Where the build went a different way, this list and `DECISIONS.md` win.
 
 ## What changed while building it

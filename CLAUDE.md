@@ -7,7 +7,7 @@ over is data, by hand. Her posts go straight to reels; still sprites only check 
 
 Design docs: `docs/orbit/o1-character-brief.md` (the look, source of truth) and
 `docs/orbit/o1-model.md` (the build, flaws, next stages). Choices the docs don't cover go in
-`DECISIONS.md`. Clips: `docs/orbit/o1-clips-spec.md`. Reels: `docs/orbit/o1-reels-spec.md`, scroll reels `docs/orbit/o1-scroll-reel-spec.md`; doodles only when Ethan asks.
+`DECISIONS.md`. Clips: `docs/orbit/o1-clips-spec.md`. Reels: `docs/orbit/o1-reels-spec.md`, scroll reels `docs/orbit/o1-scroll-reel-spec.md`, room reels `docs/orbit/o1-room-reel-spec.md`; doodles only when Ethan asks.
 
 - **v2 is her current model** (`docs/orbit/o1-v2-spec.md`, rig `docs/orbit/o1-v2-rig-spec.md`, later
   choices in `DECISIONS.md`). Build from nothing: `sh assets/model_v2/build/run.sh`; every check:

@@ -1,6 +1,7 @@
 # Tests her reels by measurement, and raises on any failure.
 # Args after --: manifest | camera | wrap <abs scratch dir> | frames <abs frames dir> <reel.json> | scroll <abs reel dir> | feedfirst <abs scratch dir> run on spica-v2-clips.blend;
 # pan <abs scratch dir> | review <mp4> <reel.json> | feed <abs scratch dir> | scroll_review <mp4> <abs reel dir> [preview] run in an empty session (--factory-startup).
+# Room reels: panel <abs scratch dir> in an empty session; roomfirst <abs scratch dir> | room_motion <abs reel dir> on spica-v2-clips.blend.
 import json
 import math
 import struct
@@ -367,6 +368,55 @@ def check_scroll(folder):
     print("SCROLL checked", name, edit["frames"], "frames; feet within %.1f mm" % (worst[0] * 1000))
 
 
+def check_panel(scratch):
+    """The panel pass by pixel: its size, the feed sliding at a swipe as before, the icons on the right, and a progress bar that grows."""
+    import reel_review as rr
+
+    red, blue = (1, 0, 0), (0, 0, 1)
+    v1 = test_video(scratch / "red24.mp4", 24, 150, red, red, True)
+    v2 = test_video(scratch / "blue24p.mp4", 24, 150, blue, blue, True)
+    edit = {"width": 270, "height": 480, "frames": 120, "faces": [[1, "observing"]], "swipes": [60],
+            "feed": [{"file": str(v1), "name": "first", "caption": "red"}, {"file": str(v2), "name": "second", "caption": "blue"}]}
+    scene = bpy.context.scene
+    rr.build_panel(scene, edit, scratch)
+    if (scene.render.resolution_x, scene.render.resolution_y) != rr.PANEL:
+        bad("the panel is %dx%d, not %dx%d" % (scene.render.resolution_x, scene.render.resolution_y, *rr.PANEL))
+    W, H = rr.PANEL
+    still = lambda f: read_still(scene, scratch, f)
+    a, b = still(30), still(110)
+    if a[H // 3, W // 3, 0] < 0.8 or b[H // 3, W // 3, 2] < 0.8:
+        bad("the panel does not show the feed (red before the swipe, blue after)")
+    heart = a[int(H * 0.55) - 3:int(H * 0.55) + 3, int(W * 0.9) - 3:int(W * 0.9) + 3, :3].mean()
+    if heart < 0.85:
+        bad("no white icon at the heart's place (mean %.2f)" % heart)
+    bar = lambda img: int((img[H - rr.BAR_FROM_BOTTOM, :, :3].mean(axis=1) > 0.9).sum())
+    if not bar(still(10)) < bar(still(50)):
+        bad("the progress bar does not grow while a video plays (%d then %d pixels)" % (bar(still(10)), bar(still(50))))
+    print("PANEL checked")
+
+
+def check_room_first(scratch):
+    """reel.py -- room fails before rendering any of her when the panel pass has not run."""
+    import reel
+
+    folder, out = scratch / "room_test", scratch / "out"
+    folder.mkdir(parents=True, exist_ok=True)
+    tone = test_video(scratch / "tone.mp4", 24, 72, (0, 0, 1), (0, 0, 1), True)
+    (folder / "reel.json").write_text(json.dumps({"width": 270, "height": 480, "frames": 2, "faces": [[1, "observing"]], "swipes": [],
+                                                   "feed": [{"file": str(tone), "name": "a", "caption": "b"}]}), newline="\n")
+    for old in out.glob("room/*.png"):
+        old.unlink()
+    try:
+        reel.render_room(folder, out, False)
+        bad("reel.py rendered a room reel with no panel frames")
+    except ValueError as e:
+        if not str(e).startswith("the panel pass has 0 frames"):
+            bad("room first: unclear error %r" % str(e))
+    if list(out.glob("room/*.png")):
+        bad("reel.py rendered her before finding the panel frames missing")
+    print("ROOMFIRST checked")
+
+
 def main():
     mode, *rest = args
     if mode == "manifest":
@@ -395,6 +445,10 @@ def main():
         scratch = Path(rest[0])
         scratch.mkdir(parents=True, exist_ok=True)
         check_feed(scratch)
+    elif mode in ("panel", "roomfirst"):
+        scratch = Path(rest[0])
+        scratch.mkdir(parents=True, exist_ok=True)
+        (check_panel if mode == "panel" else check_room_first)(scratch)
     elif mode == "scroll_review":
         edit = re_.load(Path(rest[1]) / "reel.json")
         check_scroll_review(Path(rest[0]), re_.preview(edit) if rest[2:] == ["preview"] else edit)

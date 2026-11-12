@@ -18,8 +18,9 @@ Nov 12, 2026. Status: designed with Ethan, waiting for his review of this spec.
 
 - **She stands three-quarter back:** turned 135° from the camera toward the screen, so we see her back and the side
   of her face; she turns round to react to the camera. Only for this format; in others she can face the front.
-- **Bottom-left corner.** Turned toward a screen up and to her right, she shows the camera her left side: the cyan
-  hair strip, the star tattoo, the binary star and the starry stocking.
+- **Bottom-right corner.** Turned toward a screen up and to her left, she shows the camera her left side: the cyan
+  hair strip, the star tattoo, the binary star and the starry stocking. (First said as bottom left; that turn would
+  show her right side, the bun and the plain sock, so Ethan moved her to the bottom right.)
 - **An app-like panel:** the reel in a rounded panel with like, comment and share icons, a name, a caption and a
   progress bar. A generic look of our own, nothing borrowed from Instagram.
 - **Her room behind it:** a cozy bedroom, warm and light, with a bed and desk, shelves of books, star touches, a
@@ -53,12 +54,12 @@ Nov 12, 2026. Status: designed with Ethan, waiting for his review of this spec.
 - **Size:** about 3.6 m wide, 3.6 m deep and 2.6 m high. The camera stands where the front wall would be, so the back
   wall, both side walls and the floor show.
 - **Layout, as the camera sees it:**
-  - back wall: a window with curtains left of centre, a small telescope beside it, fairy lights along the top, a
+  - back wall: a window with curtains right of centre, a small telescope beside it, fairy lights along the top, a
     star-map poster and a few glow-star stickers;
   - left wall: the desk and chair, and the bookshelves;
   - right wall: the bed with blankets and cushions, a plant at its foot; a second plant by the window;
-  - the hologram floats in front of the back wall, centre right;
-  - clear floor at the front left (her spot) and across the middle (room to run).
+  - the hologram floats in front of the back wall, centre left;
+  - clear floor at the front right (her spot) and across the middle (room to run).
 - **Colours:** cream walls and light warm wood; soft blues and violets in the bedding and the book spines, a nod to
   her palette; warm-white fairy lights. The lights and stickers glow only dimly: her cyan and pale-yellow glows stay
   the brightest points in the picture, as her brief requires. The room's colours live in `room.py`, as hers in
@@ -76,7 +77,7 @@ Nov 12, 2026. Status: designed with Ethan, waiting for his review of this spec.
   2. **The room pass:** the hologram is a flat panel in the 3D room, and the panel's frames play on it as a glowing,
      slightly see-through picture, frame for frame in step with her. Being a real object in the room, it lights her
      and the floor in cyan, the camera sees it in perspective, and she covers it when she is in front of it.
-- **The panel:** 9:16, about 1.1 m wide and 2 m tall, its bottom about 0.5 m off the floor, centre right, about 30 cm
+- **The panel:** 9:16, about 1.1 m wide and 2 m tall, its bottom about 0.5 m off the floor, centre left, about 30 cm
   in front of the back wall. It holds still, so her swipes and points land on it. A thin glowing cyan edge and a
   faint glow round it make it read as a hologram.
 - **The interface:** our own generic heart, comment and share icons down its right side; `@name` and a one-line
@@ -88,7 +89,7 @@ Nov 12, 2026. Status: designed with Ethan, waiting for his review of this spec.
 ## Camera and framing
 
 Static and front on, with a perspective lens so the room has depth. It frames the hologram, her spot, the clear
-floor and the edges of the desk and bed. She stands bottom left, about a metre in front of and to the left of the
+floor and the edges of the desk and bed. She stands bottom right, about a metre in front of and to the right of the
 hologram, turned 135° toward it. Her standing height is about half the frame's height, measured; Ethan sets the
 exact framing from a still.
 

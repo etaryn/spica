@@ -2,7 +2,6 @@
 # Args after --: <reel.json> <absolute out dir> | manifest <absolute out.json>. Runs on spica-v2-clips.blend and never saves it.
 # Seam and fields: docs/orbit/o1-reels-spec.md.
 # Scroll reels: -- scroll <abs reel dir> <abs out dir> [preview] (docs/orbit/o1-scroll-reel-spec.md).
-# Room reels: -- room <abs reel dir> <abs out dir> [preview] (docs/orbit/o1-room-reel-spec.md).
 import json
 import math
 import sys
@@ -101,45 +100,10 @@ def render_scroll(folder, out, preview):
     render(shot, out)
 
 
-def render_room(folder, out, preview):
-    """A room reel's frames: her in her room, the panel pass's frames playing on the hologram. The panel must be rendered first; checked before any frame of her."""
-    import reel_review
-    import room_scene
-
-    edit = re_.load(folder / "reel.json")
-    re_.validate_room(edit, manifest()["faces"])
-    reel_review.check_feed(edit)
-    panel = out / "panel"
-    have = len(list(panel.glob("*.png")))
-    if have < edit["frames"]:
-        raise ValueError("the panel pass has %d frames in %s; the reel needs %d (run reel_review.py -- panel first)" % (have, panel, edit["frames"]))
-    size = re_.preview(edit) if preview else edit
-    name, scene, arm = folder.name, bpy.context.scene, bpy.data.objects["Armature"]
-    action = bpy.data.actions.get("clip_" + name)
-    assert action and action.get("reel"), "clip_%s is missing or not a reel motion; run clips.py -- reel:%s" % (name, name)
-    room_scene.bring(scene)
-    room_scene.show_panel(panel, edit["frames"])
-    scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = size["width"], size["height"], 100
-    folder_out = out / "room"
-    folder_out.mkdir(parents=True, exist_ok=True)
-    for old in folder_out.glob("*.png"):
-        old.unlink()
-    began = time.time()
-    for f in range(1, edit["frames"] + 1):
-        sp.pose(arm, scene, name, f)
-        sp.set_face(re_.face_at(edit["faces"], f), "left", name)
-        scene.render.filepath = str(folder_out / ("%04d.png" % f))
-        brow_over.render(scene)
-    print("ROOM %s %d frames, %.2f s per frame" % (name, edit["frames"], (time.time() - began) / edit["frames"]))
-
-
 def main():
     rest = sys.argv[sys.argv.index("--") + 1:]
     if rest[0] == "manifest":
         write_manifest(rest[1])
-        return
-    if rest[0] == "room":
-        render_room(Path(rest[1]), Path(rest[2]), rest[3:] == ["preview"])
         return
     if rest[0] == "scroll":
         render_scroll(Path(rest[1]), Path(rest[2]), rest[3:] == ["preview"])

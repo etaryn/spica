@@ -144,38 +144,9 @@ def test_scroll():
     assert (small["width"], small["height"], SCROLL["width"]) == (540, 960, 1080)
 
 
-def test_room():
-    with tempfile.TemporaryDirectory() as d:
-        for k in (1, 2):
-            Path(d, "v%d.mp4" % k).write_bytes(b"x")
-        good = {"width": 1080, "height": 1920, "frames": 120, "faces": [[1, "observing"]], "swipes": [60], "offscreen": [[70, 80]],
-                "feed": [{"file": "v1.mp4", "name": "someone", "caption": "a cat"}, {"file": "v2.mp4", "name": "other", "caption": "birds"}]}
-        re_.validate_room(good, ["observing"], d)
-
-        def rejects(change, words):
-            edit = copy.deepcopy(good)
-            change(edit)
-            try:
-                re_.validate_room(edit, ["observing"], d)
-            except ValueError as e:
-                assert str(e).startswith(words), "expected %r, got %r" % (words, str(e))
-                return
-            raise AssertionError("accepted a bad room edit list: expected " + words)
-
-        rejects(lambda e: e["feed"][1].pop("caption"), "feed video 2: caption")
-        rejects(lambda e: e["feed"][0].update(name="  "), "feed video 1: name")
-        rejects(lambda e: e.update(offscreen=[[80, 70]]), "offscreen")
-        rejects(lambda e: e.update(offscreen=[[100, 130]]), "offscreen")
-        rejects(lambda e: e.update(swipes=[10]), "swipes")  # the scroll rules still apply
-        assert re_.offscreen(good, 70) and re_.offscreen(good, 80) and not re_.offscreen(good, 81)
-        assert not re_.offscreen({"frames": 10}, 5)
-    print("ROOM EDIT ok")
-
-
 if __name__ == "__main__":
     test_validate()
     test_clip_frame()
     test_backgrounds()
     test_scroll()
     print("REEL_EDIT ok")
-    test_room()

@@ -137,9 +137,9 @@ def test_scroll():
     assert re_.feed_spans(SCROLL) == [(1, 138), (130, 258), (250, 361)]
     assert re_.sound_spans(SCROLL) == [(1, 130), (130, 250), (250, 361)]
     edit = re_.scroll_shot(SCROLL, "scroll_test")
-    re_.validate(edit, {"clips": [{"name": "scroll_test", "frames": 360, "loops": False}], "faces": FACES, "framings": ["full"]})
+    re_.validate(edit, {"clips": [{"name": "scroll_test", "frames": 360, "loops": False}], "faces": FACES, "framings": ["stage"]})
     shot = edit["shots"][0]
-    assert (shot["face"], shot["faces"], shot["azimuth"], shot["elevation"], shot["framing"], shot["x"]) == ("observing", SCROLL["faces"], 0, 0, "full", 0.5)
+    assert (shot["face"], shot["faces"], shot["azimuth"], shot["elevation"], shot["framing"], shot["x"]) == ("observing", SCROLL["faces"], 0, 0, "stage", 0.5)
     small = re_.preview(SCROLL)
     assert (small["width"], small["height"], SCROLL["width"]) == (540, 960, 1080)
 

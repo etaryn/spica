@@ -1,0 +1,12 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "frames": 360,
+  "faces": [[1, "observing"], [44, "curious"], [96, "amused"], [158, "laugh"], [200, "soft_smile"], [252, "startled"], [264, "laugh"], [300, "observing"], [330, "fond"]],
+  "feed": [
+    { "file": "assets/model_v2/reel_samples/feed-1.webm", "offset": 0 },
+    { "file": "assets/model_v2/reel_samples/feed-2.webm", "offset": 0 },
+    { "file": "assets/model_v2/reel_samples/feed-3.webm", "offset": 0 }
+  ],
+  "swipes": [96, 304]
+}

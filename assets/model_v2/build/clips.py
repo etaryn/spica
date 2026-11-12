@@ -52,8 +52,8 @@ def head_of(arm, name):
     return arm.data.bones[name].head_local.copy()
 
 
-def leg(arm, side, ankle, pitch, hips_turn, hips_at):
-    """Turns that put her ankle at a point, knee forward, foot pitched: positive lifts her heel."""
+def leg(arm, side, ankle, pitch, hips_turn, hips_at, yaw=0.0):
+    """Turns that put her ankle at a point, foot pitched (positive lifts her heel); knee and foot point `yaw` degrees toward her left, 0 to the front."""
     hip0, knee0, ankle0 = (head_of(arm, B(side, n)) for n in ("UpperLeg", "LowerLeg", "Foot"))
     centre = head_of(arm, HIPS)
     hip = centre + hips_at + hips_turn @ (hip0 - centre)
@@ -62,15 +62,16 @@ def leg(arm, side, ankle, pitch, hips_turn, hips_at):
     reach = min(to_ankle.length, (upper + lower) * 0.998)
     axis = to_ankle.normalized()
     along = (upper * upper - lower * lower + reach * reach) / (2 * reach)
-    forward = Vector((0, -1, 0))
+    facing = turn("Z", yaw)
+    forward = facing @ Vector((0, -1, 0))
     bend = (forward - axis * forward.dot(axis)).normalized()
     knee = hip + axis * along + bend * math.sqrt(max(upper * upper - along * along, 0.0))
-    world_upper = (knee0 - hip0).rotation_difference(knee - hip)
-    world_lower = (ankle0 - knee0).rotation_difference(hip + axis * reach - knee)
+    world_upper = (facing @ (knee0 - hip0)).rotation_difference(knee - hip) @ facing  # twisted to the facing first, so the knee bends that way, not sideways
+    world_lower = (facing @ (ankle0 - knee0)).rotation_difference(hip + axis * reach - knee) @ facing
     return {
         B(side, "UpperLeg"): hips_turn.inverted() @ world_upper,
         B(side, "LowerLeg"): world_upper.inverted() @ world_lower,
-        B(side, "Foot"): world_lower.inverted() @ turn("X", pitch),
+        B(side, "Foot"): world_lower.inverted() @ facing @ turn("X", pitch),
     }
 
 

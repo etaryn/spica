@@ -71,6 +71,7 @@
   "framings": [
     "full",
     "waist",
-    "face"
+    "face",
+    "stage"
   ]
 }

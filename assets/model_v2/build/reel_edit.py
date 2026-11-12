@@ -141,8 +141,8 @@ def sound_spans(edit):
 
 
 def scroll_shot(edit, clip):
-    """A scroll reel as one shot of the old edit list, so reel.py renders it as any shot: her full body, front on, her face per frame."""
-    shot = {"clip": clip, "start": 0, "frames": edit["frames"], "face": edit["faces"][0][1], "faces": edit["faces"], "azimuth": 0, "elevation": 0, "framing": "full", "x": 0.5}
+    """A scroll reel as one shot of the old edit list, so reel.py renders it as any shot: front on, at half the frame's height so she has room to move across it, her face per frame."""
+    shot = {"clip": clip, "start": 0, "frames": edit["frames"], "face": edit["faces"][0][1], "faces": edit["faces"], "azimuth": 0, "elevation": 0, "framing": "stage", "x": 0.5}
     return {"width": edit["width"], "height": edit["height"], "shots": [shot]}
 
 

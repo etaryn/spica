@@ -19,7 +19,9 @@ problems = []
 MANIFEST = Path(__file__).resolve().parents[2] / "clips.json"
 X_TOLERANCE = 0.08  # share of the frame width her alpha's centre may sit from x: she is not symmetric, and a side view moves her centre
 SAME = 0.004  # mean difference per channel under which two renders are the same picture
-FOOT_DRIFT = 0.003  # metres a planted foot may move through a scroll reel
+FOOT_DRIFT = 0.003  # metres a foot joint on the floor may move while it stays there
+FLOOR_TOUCH = 0.006  # metres above its standing height a foot joint (ankle or ball) still counts as on the floor
+SINK = 0.003  # metres below its standing height a foot joint may go
 EDGE = 0.01  # share of the picture kept clear at each edge
 SWIPE_RISE = 0.15  # metres her swiping hand must rise during the scroll
 
@@ -50,7 +52,7 @@ def check_manifest():
     names = sorted(c["name"] for c in live["clips"])
     assert names == ["idle", "look_up", "sit_edge", "walk"], names
     assert {c["name"]: c["loops"] for c in live["clips"]} == {"idle": True, "look_up": False, "sit_edge": True, "walk": True}
-    assert len(live["faces"]) == 32 and live["framings"] == ["full", "waist", "face"] and live["fps"] == 24
+    assert len(live["faces"]) == 32 and live["framings"] == ["full", "waist", "face", "stage"] and live["fps"] == 24
     print("MANIFEST checked", names)
 
 
@@ -81,7 +83,7 @@ def check_camera():
                         top, base = at(head.tail), at(head.head)
                         if framing == "face" and not all(0 < v < 1 for p in (top, base) for v in (p.x, p.y)):
                             bad("%s: her head is not whole in the frame" % name)
-                        if framing == "full":
+                        if framing in ("full", "stage"):
                             low = min(at(arm.pose.bones["J_Bip_%s_Foot" % s].head).y for s in "LR")
                             if low <= 0 or top.y >= 1:
                                 bad("%s: she runs off the frame (ankles at %.3f, head top at %.3f)" % (name, low, top.y))
@@ -101,7 +103,7 @@ def check_frames(folder, edit):
                 bad("shot %d %s: size %s" % (n, path.name, a.shape))
                 continue
             alpha = a[:, :, 3]
-            corners = [alpha[0, 0], alpha[0, -1]] + ([alpha[-1, 0], alpha[-1, -1]] if shot["framing"] == "full" else [])  # closer in, her body fills the bottom
+            corners = [alpha[0, 0], alpha[0, -1]] + ([alpha[-1, 0], alpha[-1, -1]] if shot["framing"] in ("full", "stage") else [])  # closer in, her body fills the bottom
             if max(corners) > 0.01:
                 bad("shot %d %s: the corners are not transparent" % (n, path.name))
             solid = alpha > 0.5
@@ -109,7 +111,7 @@ def check_frames(folder, edit):
                 bad("shot %d %s: she is nearly missing" % (n, path.name))
                 continue
             centre = float(np.where(solid)[1].mean()) / W
-            if abs(centre - shot["x"]) > X_TOLERANCE:
+            if shot["framing"] != "stage" and abs(centre - shot["x"]) > X_TOLERANCE:  # on the stage she moves across a still frame; check_scroll keeps her in it
                 bad("shot %d %s: her centre is at x %.2f, the edit list says %.2f" % (n, path.name, centre, shot["x"]))
         print("FRAMES shot", n, len(pngs))
     print("FRAMES checked", len(edit["shots"]), "shots")
@@ -323,7 +325,8 @@ def check_feed_first(scratch):
 
 
 def check_scroll(folder):
-    """A scroll reel's motion, measured on her pose every frame: feet planted, all of her in the picture, each swipe's hand rising with the feed."""
+    """A scroll reel's motion, measured on her pose every frame: a foot on the floor does not slide or sink (it may lift, to step or hop), all of her in the picture, each swipe's hand rising with the feed.
+    Standing heights are the first frame's: a reel starts with her standing."""
     import reel
     import sprites as sp
     from bpy_extras.object_utils import world_to_camera_view
@@ -339,13 +342,20 @@ def check_scroll(folder):
     scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = edit["width"], edit["height"], 100
     at = lambda bone, end="head": arm.matrix_world @ getattr(arm.pose.bones[bone], end)
     feet = ("J_Bip_L_Foot", "J_Bip_R_Foot", "J_Bip_L_ToeBase", "J_Bip_R_ToeBase")
-    start, worst, outside, hands = None, (0.0, 1), {}, []
+    stand, planted, worst, sunk, outside, hands = None, {}, (0.0, 1), {}, {}, []
     for f in range(1, edit["frames"] + 1):
         sp.pose(arm, scene, name, f)
         reel.place_camera(cam, arm, scene, shot)
         now = [at(b) for b in feet]
-        start = start or now
-        worst = max(worst, (max((a - b).length for a, b in zip(now, start)), f))
+        stand = stand or [p.z for p in now]
+        for b, p, z in zip(feet, now, stand):
+            if p.z < z - SINK:
+                sunk.setdefault(b, f)
+            if p.z > z + FLOOR_TOUCH:
+                planted.pop(b, None)
+                continue
+            first = planted.setdefault(b, p.copy())
+            worst = max(worst, ((p.xy - first.xy).length, f))
         parts = {"head top": at("J_Bip_C_Head", "tail"), "left hand": at("J_Bip_L_Middle3", "tail"), "right hand": at("J_Bip_R_Middle3", "tail"), "left foot": now[2], "right foot": now[3]}
         for part, p in parts.items():
             v = world_to_camera_view(scene, cam, p)
@@ -353,7 +363,9 @@ def check_scroll(folder):
                 outside.setdefault(part, f)
         hands.append(max(parts["left hand"].z, parts["right hand"].z))
     if worst[0] > FOOT_DRIFT:
-        bad("a planted foot moves %.1f mm (worst at frame %d)" % (worst[0] * 1000, worst[1]))
+        bad("a foot on the floor slides %.1f mm (worst at frame %d)" % (worst[0] * 1000, worst[1]))
+    for b, f in sunk.items():
+        bad("%s sinks into the floor (first at frame %d)" % (b, f))
     for part, f in outside.items():
         bad("her %s leaves the picture (first at frame %d)" % (part, f))
     height = lambda f: hands[f - 1]
@@ -364,7 +376,7 @@ def check_scroll(folder):
         top = max(range(max(1, s - 12), min(edit["frames"], s + 30) + 1), key=height)
         if abs(top - end) > 3:
             bad("swipe at %d: her hand is highest at frame %d, not within 3 frames of the scroll's end (%d)" % (s, top, end))
-    print("SCROLL checked", name, edit["frames"], "frames; feet within %.1f mm" % (worst[0] * 1000))
+    print("SCROLL checked", name, edit["frames"], "frames; feet on the floor slide at most %.1f mm" % (worst[0] * 1000))
 
 
 def main():

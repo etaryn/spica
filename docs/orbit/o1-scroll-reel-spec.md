@@ -3,7 +3,9 @@
 What comes after the reels proof of concept (`o1-reels-spec.md`): one test reel in which she stands in front of a
 giant screen playing a feed of reels, watches them over her shoulder, reacts to the camera and swipes to the next
 one. Her motion is written fresh for this reel, not taken from the clip library.
-Nov 12, 2026. Status: built Nov 12 to the preview, waiting for Ethan's review of `renders/reels/scroll_test/preview.mp4`.
+Nov 12, 2026. Status: built Nov 12 to the preview. Nov 13: after the room reel was scrapped, Ethan asked for livelier
+motion in this format (crossing the screen, jumps, hops, reactions, cute quiet poses); see "Moving across the screen".
+The second reel, `scroll_moves`, waits for his review of `renders/reels/scroll_moves/preview.mp4`.
 Where the build went a different way, this list and `DECISIONS.md` win.
 
 ## What changed while building it
@@ -28,6 +30,16 @@ Where the build went a different way, this list and `DECISIONS.md` win.
 - **Four clips with no transitions are too restricting.** Her motion is written for each reel instead.
 - **Ethan reviews every reel** in the early stages (posts are not frequent), so the reel is made in a Claude Code
   session on `orbit`, not by `main`'s engine calling the API.
+
+## Moving across the screen (Ethan, Nov 13)
+
+- **She is half the frame's height**, standing near its bottom edge (framing `stage`, 3.3 m of her world tall), so
+  about 1.9 m of floor is in view and she can cross from one side to the other. It applies to every scroll reel.
+- **Her feet move:** she steps, shuffles, hops and jumps. A foot moves only in a flight (lift, travel, land); her
+  hips follow her feet and rise only as far as both leave the floor. She turns toward where she walks and back.
+- **Quiet cute poses** between the big moves: hands clasped in front, fingertips at her lips with a head tilt, a
+  hand on her hip, a wave, all found by measuring where each arm angle puts her hand.
+- **Reference:** Ethan named the Instagram account kyndred and related accounts for the energy he wants.
 
 ## Choices (Ethan, Nov 12)
 
@@ -80,7 +92,7 @@ out of `clips.json`, which stays the library's manifest for `main`.
 
 ## Her motion
 
-- **Feet planted all reel.** Everything above her hips moves; her soles stay at `clips.py`'s standing height.
+- **Feet:** planted in `scroll_test`; from `scroll_moves` on, they step and hop (see "Moving across the screen").
 - **The swipe:** one arm comes up in front of her and sweeps up and out above her head over about half a second,
   then drops back. The feed slides during the upward sweep.
 - **Watching:** she turns from the waist and head to look back at the feed over her shoulder, then turns back to
@@ -90,7 +102,7 @@ out of `clips.json`, which stays the library's manifest for `main`.
 
 ## Rendering
 
-`reel.py` renders the reel as one shot of the existing format: clip `<name>`, start 0, `full` framing, azimuth 0,
+`reel.py` renders the reel as one shot of the existing format: clip `<name>`, start 0, `stage` framing, azimuth 0,
 elevation 0, x 0.5, with her face looked up per frame from `faces`. Output as now: transparent PNGs in
 `shot-01/NNNN.png`.
 
@@ -117,7 +129,9 @@ Measured, not eyeballed; all but the last run on her pose alone, without a rende
 
 - **Edit list:** the fields above; every face name is real; each feed video exists, has a sound track and is long
   enough for its time on screen from its offset.
-- **Feet planted:** on every frame each sole is within 3 mm of where it started, in height and across the floor.
+- **Feet on the floor:** a foot joint (ankle or ball) within 6 mm of its standing height is on the floor; while it
+  stays there it moves under 3 mm across the floor, and it never goes 3 mm under its standing height. Her soles
+  never go under the floor (`check_clips`).
 - **In frame:** on every frame her head top, both feet and both hands project inside the picture, the raised hand at
   the top of a swipe included. If the full framing is too tight for it, the reel gets more room above her (a value
   Ethan judges from the preview).

@@ -18,7 +18,7 @@ import reel_edit as re_
 import sprites as sp
 
 FPS = 24
-FRAMING = {"full": 2.0, "waist": 1.0, "face": 0.45}  # how many metres of her world the frame is tall; starting values, Ethan corrects from renders
+FRAMING = {"full": 2.0, "waist": 1.0, "face": 0.45, "stage": 3.3}  # how many metres of her world the frame is tall; starting values, Ethan corrects from renders. stage: scroll reels, she is half the frame's height and 1.86 m of floor is in view
 FULL_FOOT_ROOM = 0.04  # share of a full-framed picture under her soles
 FACE_UP = 0.07  # from the base of her skull to the middle of her face
 DISTANCE = 6  # metres from the aim point; orthographic, so it only has to clear her
@@ -41,9 +41,9 @@ def write_manifest(path):
 
 
 def aim_point(arm, framing):
-    """What the camera centres on: a fixed height for full, her chest or face, followed frame by frame, otherwise."""
-    if framing == "full":
-        return Vector((0, 0, sp.GROUND + FRAMING["full"] * (0.5 - FULL_FOOT_ROOM)))
+    """What the camera centres on: a fixed height for full and stage (she moves in a still frame), her chest or face, followed frame by frame, otherwise."""
+    if framing in ("full", "stage"):
+        return Vector((0, 0, sp.GROUND + FRAMING[framing] * (0.5 - FULL_FOOT_ROOM)))
     bone = arm.pose.bones["J_Bip_C_UpperChest" if framing == "waist" else "J_Bip_C_Head"]
     p = arm.matrix_world @ bone.head
     return p + Vector((0, 0, FACE_UP)) if framing == "face" else p

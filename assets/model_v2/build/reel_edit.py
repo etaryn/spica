@@ -1,5 +1,5 @@
 # Reads and checks a reel's edit list and maps each shot's frames onto her clips. Plain Python, no Blender, so it tests in a second.
-# The format is the seam with main's reel engine (docs/orbit/o1-reels-spec.md): change a field there first. Scroll reels: docs/orbit/o1-scroll-reel-spec.md.
+# The format is the seam with main's reel engine (docs/orbit/o1-reels-spec.md): change a field there first. Scroll reels: docs/orbit/o1-scroll-reel-spec.md. Room reels: docs/orbit/o1-room-reel-spec.md.
 import json
 import numbers
 from pathlib import Path
@@ -121,6 +121,24 @@ def validate_scroll(edit, faces, root=ROOT):
         offset = video.get("offset", 0)
         if not is_number(offset) or offset < 0:
             raise ValueError("feed video %d: offset %r must be 0 or more seconds" % (k, offset))
+
+
+def validate_room(edit, faces, root=ROOT):
+    """A room reel's edit list: a scroll reel's, with each feed video's name and caption for the panel, and the stretches she may leave the frame."""
+    validate_scroll(edit, faces, root)
+    for k, video in enumerate(edit["feed"], 1):
+        for field in ("name", "caption"):
+            if not isinstance(video.get(field), str) or not video[field].strip():
+                raise ValueError("feed video %d: %s must be some text, not %r" % (k, field, video.get(field)))
+    away = edit.get("offscreen", [])
+    ok = isinstance(away, list) and all(isinstance(w, list) and len(w) == 2 and all(is_int(f) for f in w) and 1 <= w[0] <= w[1] <= edit["frames"] for w in away)
+    if not ok:
+        raise ValueError("offscreen must be [first, last] frame pairs inside the reel's %d frames, not %r" % (edit["frames"], away))
+
+
+def offscreen(edit, frame):
+    """Whether she may be out of the picture at a frame (a run that leaves it on purpose)."""
+    return any(a <= frame <= b for a, b in edit.get("offscreen", []))
 
 
 def face_at(faces, frame):

@@ -11,7 +11,7 @@ import room
 
 problems = []
 EDGE = 0.01  # share of the picture kept clear at each edge
-HEIGHT_SHARE = (0.42, 0.58)  # her standing height as a share of the frame's; narrowed to the approved still's value ±0.03 after Task 3
+HEIGHT_SHARE = (0.46, 0.52)  # her standing height as a share of the frame's: the approved still's 0.490, ±0.03
 
 
 def bad(message):

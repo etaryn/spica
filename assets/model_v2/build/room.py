@@ -22,8 +22,8 @@ SPOT, YAW = (0.55, 1.3), -135  # where she stands, and her turn from facing the 
 CAMERA = {"at": (0.0, -1.8, 1.25), "pitch": -4.0, "angle": 56.0}  # degrees; angle is the frame's height
 HOLOGRAM = {"centre": (-0.45, DEPTH - 0.3, GROUND + 1.48), "size": (1.1, 1.96), "opacity": 0.92, "light": 30.0}
 CLEAR = {"spot": (0.1, 0.85, 1.0, 1.75), "lane": (-1.4, 0.9, 1.0, 1.7)}  # floor kept free (x0, y0, x1, y1): where she stands, and room to run
-COLOURS = {  # base and shade, sRGB hex; the room's own, as hers are in palette.py
-    "wall": ("F3E8D6", "D9C9B0"), "floor": ("C9A27A", "AE875F"), "wood": ("D8B48A", "C29A6E"), "frame": ("F7F3EA", "DDD6C8"),
+COLOURS = {  # base and shade, sRGB hex; the room's own, as hers are in palette.py. Sage walls: Ethan's pick (Nov 12) over cream, which her cream hoodie sat on
+    "wall": ("C9D3B6", "AEB999"), "floor": ("C9A27A", "AE875F"), "wood": ("D8B48A", "C29A6E"), "frame": ("F7F3EA", "DDD6C8"),
     "sheet": ("F4F1EA", "D8D3C8"), "blanket": ("A9B8E6", "8796C8"), "cushion": ("B9A8F0", "9886D6"), "curtain": ("C9D6F0", "A8B8DC"),
     "leaf": ("7FAF7A", "5E8F5A"), "pot": ("D9876A", "B86A50"), "scope": ("E9ECF7", "C9CFE4"), "brass": ("E8B84C", "B88E32"),
     "poster": ("1A2466", "141C52"), "wire": ("4A4A44", "33332E"),

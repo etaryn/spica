@@ -60,7 +60,7 @@ Nov 12, 2026. Status: designed with Ethan, waiting for his review of this spec.
   - right wall: the bed with blankets and cushions, a plant at its foot; a second plant by the window;
   - the hologram floats in front of the back wall, centre left;
   - clear floor at the front right (her spot) and across the middle (room to run).
-- **Colours:** cream walls and light warm wood; soft blues and violets in the bedding and the book spines, a nod to
+- **Colours:** sage-green walls (first cream; Ethan changed them after the still with her in it, as her hoodie is cream) and light warm wood; soft blues and violets in the bedding and the book spines, a nod to
   her palette; warm-white fairy lights. The lights and stickers glow only dimly: her cyan and pale-yellow glows stay
   the brightest points in the picture, as her brief requires. The room's colours live in `room.py`, as hers in
   `palette.py`.

@@ -1,0 +1,379 @@
+// The O2 player: her VRM drawn with her Blender look (baked lit, shadow and lining textures through MToon), in her arms-down pose.
+// Page query: ?view=<name from views.json>&bg=<css colour>. Sets window.ready when drawn; window.draw() redraws.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { VRMLoaderPlugin, MToonMaterial } from "@pixiv/three-vrm";
+import { REEL, backdrop, reelMaterials, composer } from "./look.js";
+
+const MODEL = "/model/";
+// Blender's light, measured on a 0.8 diffuse sphere under her review light: grey = A + B * max(N.L, 0).
+const A = 0.6701;
+const B = 0.7668;
+// Her toon review sun, rotation (33, 0, -22) degrees, as a direction toward the sun in glTF axes.
+const SUN = new THREE.Vector3(-0.204, 0.8387, 0.5049).normalize();
+const BROW = "N00_000_00_FaceBrow_00_FACE.001";
+const BROW_COLOUR = new THREE.Color(0x16 / 255, 0x28 / 255, 0x8a / 255).convertSRGBToLinear();
+const BROW_STRENGTH = 0.82;
+// None of these is solid in front of a brow (brow_over.SEE_THROUGH): the fringe by design, the rest lie on her skin.
+const SEE_THROUGH = [
+  "hair_bob",
+  "face_outline",
+  "mouth_outline",
+  "accent_face_mouth",
+  "accent_tattoo",
+];
+// Her eye and face layers are transparent and all sit at her head: draw them in this order.
+const LAYERS = {
+  "N00_000_00_EyeWhite_00_EYE.001": 1,
+  "N00_000_00_EyeIris_00_EYE.001": 2,
+  "N00_000_00_EyeHighlight_00_EYE.001": 3,
+  "N00_000_00_FaceEyeline_00_FACE.001": 4,
+  "N00_000_00_FaceEyelash_00_FACE.001": 5,
+  [BROW]: 6,
+  face_decal: 7,
+  tattoo: 8,
+  tattoo_rim: 9,
+};
+const HIDDEN = ["face_hidden", "hidden", "clear"];
+
+const params = new URLSearchParams(location.search);
+const views = await (await fetch("/views.json")).json();
+const view = views[params.get("view") || "chest"];
+const reel = view.look === "reel"; // the reel presentation (look.js); other views match her Blender review render
+const look = await (await fetch(MODEL + "look.json")).json();
+const pose = await (await fetch(MODEL + "pose.json")).json();
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: true,
+  alpha: true,
+});
+renderer.setPixelRatio(1);
+renderer.setSize(view.w, view.h);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// Blender's review world, (0.84, 0.84, 0.89) linear, unless the page asks for another colour.
+scene.background = reel
+  ? backdrop(view.w, view.h)
+  : params.get("bg")
+    ? new THREE.Color(params.get("bg"))
+    : new THREE.Color().setRGB(0.84, 0.84, 0.89, THREE.LinearSRGBColorSpace);
+const sun = new THREE.DirectionalLight(0xffffff, Math.PI); // MToon divides by pi: this makes lit exactly the lit colour
+sun.position.copy(reel ? REEL.key : SUN).multiplyScalar(5);
+if (reel) sun.color.setRGB(...REEL.keyColour);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 12 });
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.004;
+scene.add(sun, sun.target);
+
+// Blender (x, y, z) is three (x, z, -y).
+const gl = ([x, y, z]) => new THREE.Vector3(x, z, -y);
+const camera = view.fov
+  ? new THREE.PerspectiveCamera(view.fov, view.w / view.h, 0.05, 40)
+  : new THREE.OrthographicCamera();
+{
+  // Perspective: far enough that the frame is view.height metres tall at her. Orthographic: that height, from 6 m.
+  const h = view.height / 2;
+  const w = (h * view.w) / view.h;
+  const far = view.fov ? h / Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) : 6;
+  if (!view.fov)
+    Object.assign(camera, { left: -w, right: w, top: h, bottom: -h, near: 0.1, far: 40 });
+  camera.updateProjectionMatrix();
+  const a = THREE.MathUtils.degToRad(view.az);
+  const centre = gl(view.centre);
+  camera.position
+    .copy(centre)
+    .add(new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(far));
+  camera.lookAt(centre);
+}
+
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser));
+const gltf = await loader.loadAsync(MODEL + "spica.vrm");
+const vrm = gltf.userData.vrm;
+scene.add(vrm.scene);
+
+const textures = new THREE.TextureLoader();
+const tex = (name) => {
+  const t = textures.load(MODEL + "tex/" + name);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false; // glTF UVs
+  return t;
+};
+
+function shift(cut) {
+  // Blender is lit where A + B * max(N.L, 0) passes the cut. Below A that is everywhere, even in shadow.
+  return cut < A ? 2 : -(cut - A) / B;
+}
+
+function toon(entry, lit, shade) {
+  return new MToonMaterial({
+    map: tex(lit),
+    shadeMultiplyTexture: tex(shade),
+    shadeColorFactor: new THREE.Color(1, 1, 1),
+    shadingShiftFactor: shift(entry.cut),
+    shadingToonyFactor: 1 - Math.max(entry.soft, 0.005) / B,
+    giEqualizationFactor: 0,
+    side: THREE.FrontSide,
+  });
+}
+
+// A glow sphere: its colour, opaque in the middle and fading to the edge as |N.V| squared (accents.emission with soft=True).
+function halo(name, entry) {
+  return new THREE.ShaderMaterial({
+    name,
+    uniforms: {
+      colour: { value: new THREE.Color().setRGB(...entry.colour) },
+      alpha: { value: entry.alpha },
+    },
+    vertexShader:
+      "varying vec3 vN; varying vec3 vV; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0);" +
+      " vN = normalMatrix * normal; vV = isOrthographic ? vec3(0.0, 0.0, 1.0) : -p.xyz; gl_Position = projectionMatrix * p; }",
+    fragmentShader:
+      "uniform vec3 colour; uniform float alpha; varying vec3 vN; varying vec3 vV;" +
+      "void main() { float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(colour, f * f * alpha);\n#include <colorspace_fragment>\n}",
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
+function material(old) {
+  const entry = look[old.name];
+  if (!entry || HIDDEN.includes(old.name)) return null;
+  if (entry.kind === "toon") {
+    const front = toon(entry, entry.lit, entry.shade);
+    front.name = old.name;
+    if (!entry.lining_lit) return front;
+    // The lining is the same cloth seen from inside: a second, back-face-only copy.
+    const back = toon(entry, entry.lining_lit, entry.lining_shade);
+    back.side = THREE.BackSide;
+    back.name = old.name + "_lining";
+    return [front, back];
+  }
+  if (entry.halo) return halo(old.name, entry);
+  const m = new THREE.MeshBasicMaterial({ name: old.name });
+  if (entry.kind === "texture") m.map = tex(entry.lit);
+  else m.color.setRGB(...entry.colour);
+  m.transparent = entry.blend;
+  m.depthWrite = !entry.blend;
+  m.side = entry.double_sided ? THREE.DoubleSide : THREE.FrontSide;
+  if (entry.alpha !== undefined) m.opacity = entry.alpha;
+  if (old.name.startsWith("outline_")) {
+    // The outline shell lies almost on the cloth where her outline weight is near zero (collar, sleeve against her side):
+    // pushed back in depth, the cloth wins those ties instead of black flickering through.
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1;
+    m.polygonOffsetUnits = 4;
+  }
+  return m;
+}
+
+const meshes = [];
+const found = [];
+vrm.scene.traverse((o) => o.isMesh && found.push(o)); // collected first: the loop below adds lining twins to the scene
+for (const o of found) {
+  o.frustumCulled = false;
+  const made = material(o.material);
+  if (made === null) {
+    o.visible = false;
+    continue;
+  }
+  if (Array.isArray(made)) {
+    // Draw the lining with a twin of the mesh that shares its skeleton and morphs.
+    const twin = o.clone();
+    twin.material = made[1];
+    o.parent.add(twin);
+    o.material = made[0];
+    twin.castShadow = false;
+    twin.receiveShadow = look[o.material.name]?.cut >= A;
+    meshes.push(twin);
+  } else {
+    o.material = made;
+  }
+  const entry = look[o.material.name] || {};
+  o.renderOrder = LAYERS[o.material.name] ?? 0;
+  o.castShadow = entry.kind === "toon";
+  o.receiveShadow = entry.kind === "toon" && entry.cut >= A;
+  meshes.push(o);
+}
+
+if (reel) reelMaterials(meshes, shift);
+
+// Every object's name and its ancestors' names, so pose.json's Blender object names find their meshes.
+const names = (o) => {
+  const out = [];
+  for (let p = o; p; p = p.parent) out.push(p.name);
+  return out;
+};
+
+function setMorphs(table) {
+  vrm.scene.traverse((o) => {
+    if (!o.morphTargetDictionary) return;
+    for (const n of names(o)) {
+      const keys = table[n];
+      if (!keys) continue;
+      for (const [key, value] of Object.entries(keys)) {
+        const i = o.morphTargetDictionary[key];
+        if (i !== undefined) o.morphTargetInfluences[i] = value;
+      }
+    }
+  });
+}
+
+// Her arms-down pose: Blender's per-bone turns, already in normalised humanoid space.
+const humanOf = {};
+for (const [human, bone] of Object.entries(vrm.humanoid.humanBones))
+  humanOf[bone.node.name] = human;
+const missing = [];
+const posed = params.get("pose") !== "none"; // ?pose=none leaves her in her T-pose rest
+for (const [bone, q] of posed ? Object.entries(pose.arms_down.bones) : []) {
+  const human = humanOf[bone];
+  if (!human) {
+    missing.push(bone);
+    continue;
+  }
+  vrm.humanoid.getNormalizedBoneNode(human).quaternion.set(...q);
+}
+vrm.update(0);
+// Bone moves: a world-space offset, put into the raw bone's parent frame.
+for (const [bone, d] of posed ? Object.entries(pose.arms_down.moves || {}) : []) {
+  const raw = vrm.humanoid.getRawBoneNode(humanOf[bone]);
+  if (!raw) continue;
+  const q = raw.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+  raw.position.add(new THREE.Vector3(...d).applyQuaternion(q));
+}
+vrm.scene.updateMatrixWorld(true);
+setMorphs(
+  posed
+    ? pose.arms_down.morphs
+    : { Face: pose.arms_down.morphs.Face, face_outline: pose.arms_down.morphs.face_outline },
+);
+
+// Her brows over her fringe, as brow_over.py does: a mask pass of only the brows, unhidden by anything in SEE_THROUGH, laid over the picture.
+const maskTarget = new THREE.WebGLRenderTarget(view.w, view.h);
+const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const browMat = new THREE.MeshBasicMaterial({ transparent: true });
+const overlay = new THREE.ShaderMaterial({
+  uniforms: {
+    mask: { value: maskTarget.texture },
+    colour: { value: BROW_COLOUR },
+    strength: { value: BROW_STRENGTH },
+  },
+  vertexShader:
+    "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+  fragmentShader:
+    "uniform sampler2D mask; uniform vec3 colour; uniform float strength; varying vec2 vUv;" +
+    "void main() { float a = texture2D(mask, vUv).r * strength; gl_FragColor = vec4(colour, a);\n#include <colorspace_fragment>\n}",
+  transparent: true,
+  depthTest: false,
+});
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), overlay);
+const quadScene = new THREE.Scene();
+quadScene.add(quad);
+const quadCamera = new THREE.Camera();
+
+function browPass() {
+  const saved = [];
+  for (const o of meshes) {
+    saved.push([o, o.material, o.visible]);
+    if (names(o).some((n) => SEE_THROUGH.includes(n))) o.visible = false;
+    else if (o.material.name === BROW) {
+      browMat.map = o.material.map;
+      browMat.color.set(0xffffff);
+      o.material = browMat;
+    } else o.material = black;
+  }
+  const bg = scene.background;
+  scene.background = new THREE.Color(0x000000);
+  renderer.setRenderTarget(maskTarget);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  scene.background = bg;
+  for (const [o, m, v] of saved) {
+    o.material = m;
+    o.visible = v;
+  }
+}
+
+const post = reel
+  ? composer(
+      renderer,
+      scene,
+      camera,
+      view.w,
+      view.h,
+      maskTarget.texture,
+      BROW_COLOUR,
+      BROW_STRENGTH,
+    )
+  : null;
+
+window.draw = () => {
+  browPass();
+  if (post) return post.render();
+  renderer.autoClear = true;
+  renderer.render(scene, camera);
+  renderer.autoClear = false;
+  renderer.render(quadScene, quadCamera);
+  renderer.autoClear = true;
+};
+
+// ?expr=name:weight,... sets VRM expressions (presets or custom), for checking her face. The manager sets every morph
+// an expression binds, replacing her resting keys as face_expr.use does in Blender (her eyes rest 20% closed, a key
+// the blink binds), so it runs only when an expression is asked for.
+const asked = (params.get("expr") || "").split(",").filter(Boolean);
+if (asked.length) {
+  for (const pair of asked) {
+    const [name, w] = pair.split(":");
+    vrm.expressionManager.setValue(name, w === undefined ? 1 : +w);
+  }
+  vrm.expressionManager.update();
+}
+
+// Her two mouths, as face_expr.use swaps them: the drawn line at rest, the sculpted mouth (its inside and its outline)
+// while any expression that opens the mouth is on. angry and relaxed keep it closed, which the sculpted mouth draws as
+// nothing at all: they keep the drawn line.
+const MESH_MOUTH = ["aa", "ih", "ou", "ee", "oh", "happy", "sad", "surprised"];
+function showMouth() {
+  const moving = MESH_MOUTH.some((n) => (vrm.expressionManager.getValue(n) ?? 0) > 0.02);
+  for (const o of meshes) {
+    const ns = names(o);
+    if (ns.includes("accent_face_mouth")) o.visible = !moving;
+    else if (ns.includes("mouth_outline") || o.material.name.includes("FaceMouth"))
+      o.visible = moving;
+  }
+}
+showMouth();
+
+// Debugging: ?hide=a,b hides every mesh whose material name contains one of those words.
+for (const word of (params.get("hide") || "").split(",").filter(Boolean))
+  for (const o of meshes) if (o.material.name.includes(word)) o.visible = false;
+
+// Textures load asynchronously: wait for them before the first picture.
+await new Promise((resolve) => {
+  if (THREE.DefaultLoadingManager.itemsLoaded >= THREE.DefaultLoadingManager.itemsTotal) resolve();
+  THREE.DefaultLoadingManager.onLoad = resolve;
+});
+window.draw();
+const handCheck = {};
+for (const h of ["leftUpperArm", "leftLowerArm", "leftHand", "rightHand"]) {
+  const p = vrm.humanoid.getRawBoneNode(h).getWorldPosition(new THREE.Vector3());
+  handCheck[h] = [p.x, p.y, p.z].map((v) => +v.toFixed(4));
+}
+window.report = {
+  handCheck,
+  missingBones: missing,
+  meshes: meshes.length,
+  morphs: meshes
+    .filter((o) => o.morphTargetDictionary && o.morphTargetInfluences.some((v) => v > 0))
+    .map(
+      (o) =>
+        names(o).slice(0, 2).join("<") + ":" + o.morphTargetInfluences.filter((v) => v > 0).length,
+    ),
+};
+window.ready = true;

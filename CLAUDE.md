@@ -23,6 +23,9 @@ Design docs: `docs/orbit/o1-character-brief.md` (the look, source of truth) and
 - Scroll reels: `sh assets/model_v2/build/run_scroll.sh reels/<name> [preview]` builds a reel's own motion (`reels/<name>/motion.py`,
   timed by its `reel.json`), renders her front on and lays her over the feed with its sound, to `renders/reels/<name>/`. A library
   rebuild of clips (from `spica-v2.blend`) drops reel motions; rerun the reel.
+- **O2** (`docs/orbit/o2-plan.md`): reels rebuilt on Kyndred's setup, her VRM played in three.js (`o2/`). `sh o2/export/run.sh [views]`
+  exports `spica-v2.blend` to `o2/model/` (VRM + baked textures + `look.json` + `pose.json`, git-ignored), checks it and renders
+  the player beside Blender to `o2/renders/<view>_vs.png`; one still: `cd o2 && node record.js still <view>` (views in `o2/views.json`). Views `reel`/`reelq` are the reel look (`o2/player/look.js`); polish findings: `docs/orbit/o2-polish.md`.
 - v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
   live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
 - `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids

@@ -1,0 +1,14 @@
+{
+  "name": "spica-o2",
+  "private": true,
+  "type": "module",
+  "description": "Spica O2: her VRM played in three.js and recorded in headless Chrome",
+  "scripts": {
+    "still": "node record.js still"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.4.2",
+    "puppeteer-core": "^24.10.0",
+    "three": "^0.180.0"
+  }
+}

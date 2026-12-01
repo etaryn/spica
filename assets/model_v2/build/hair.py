@@ -17,8 +17,16 @@ from palette import linear
 BOB_SOURCE = bm.ROOT / "base" / "hair_bob.glb"
 PONY_SOURCE = bm.ROOT / "base" / "hair_pony.glb"
 SKIN_SOURCE_SLOT = "Face_00_SKIN"
-RING_AT = {"hair_bob": 0.25, "hair_ponytail": 0.17}  # how far down each lock the highlight band sits
-HULL = 0.0011
+# The highlight: one ring round her head, worked out per pixel. Its height is the up component of the direction from
+# the head's centre (cos of the angle from the top); each lock's tone moves it by up to RING_SHIFT; it narrows to
+# RING_SIDE of its width at a lock's edges and mixes RING_STRENGTH of the way to HAIR_HIGHLIGHT. Just under it the
+# hair deepens RING_DEEP of the way to HAIR_TIP over RING_UNDER ring widths, so the pale band reads on pale hair.
+# The ponytail's band sits PONY_RING along its locks instead.
+RING_UP, RING_HALF, RING_SHIFT, RING_SOFT = 0.80, 0.035, 0.04, 0.12
+RING_SIDE, RING_STRENGTH = 0.3, 1.0
+RING_DEEP, RING_UNDER = 0.45, 2.5
+PONY_RING, PONY_RING_HALF = 0.17, 0.035
+HULL = 0.0006  # 0.6 mm: at 1.1 mm the line traced every lock as a slab (Ethan chose 0.6, 2026-11-30)
 PONY_SCALE = 0.80  # the sample's ponytail is as wide as her head; even scale first
 PONY_LENGTH = 1.6  # longer than the sample, at its full bushy width
 PONY_OUT = (-0.70, 0.24, 0.67)  # the direction from her head's centre to the tie: high on her right, a little behind
@@ -43,17 +51,32 @@ HEAD_BOTTOM = 1.345  # above this the collider is her head, which is built at fu
 HOOD_HALF_WIDTH = 0.115  # cloth nearer her centre than this is the hood, which the ponytail ignores
 PONY_TINT = 0.5
 PUSH_OUT = 0.0012
+# Light cut in Blender's units (A + B * N.L, A = 0.67, must pass it to be lit). Above A, so the hair shades as it turns
+# from the light; at 0.40 it never did.
+HAIR_CUT = 0.80
+# A point is the bob's under-layer when, looking outward from the head's centre, other hair lies over it this close.
+# Nearer than UNDER_TWIN is the same lock's other sheet, which does not count.
+UNDER_REACH = 0.025
+UNDER_TWIN = 0.004
+# Strand detail from each piece's sample hair texture (the brief: "follows the hair textures of the VRoid samples,
+# mapped onto her palette"): the texture's brightness against its average, STRAND_DETAIL of it multiplied into her
+# colours, on the sample's UVs (kept as the "sample" UV layer). Ethan chose 45% from 0, 25 and 45 (2026-11-30).
+STRAND_DETAIL = 0.45
+STRAND_IMAGE = "F00_000_Hair_00_01"
 
 
-def refine(verts, faces, across):
-    """Splits every lock's faces so it has enough points to bend smoothly. Returns the new mesh and lock labels."""
+def refine(verts, faces, across, uvs):
+    """Splits every lock's faces so it has enough points to bend smoothly. Returns the new mesh, lock labels, across
+    and the sample's UVs at the new points."""
     b = bmesh.new()
     try:
         layer = b.verts.layers.float.new("across")
+        layer_v = b.verts.layers.float.new("sample_v")
         added = []
-        for co, a in zip(verts.tolist(), across.tolist()):
+        for co, a, uv in zip(verts.tolist(), across.tolist(), uvs.tolist()):
             v = b.verts.new(co)
             v[layer] = a
+            v[layer_v] = uv[1]
             added.append(v)
         for f in faces:
             b.faces.new([added[i] for i in f])
@@ -62,11 +85,12 @@ def refine(verts, faces, across):
         b.verts.index_update()
         new_verts = np.array([v.co[:] for v in b.verts])
         new_across = np.array([v[layer] for v in b.verts])
+        new_uvs = np.array([(v[layer], v[layer_v]) for v in b.verts])
         new_faces = [[v.index for v in f.verts] for f in b.faces]
         edges = np.array([[e.verts[0].index, e.verts[1].index] for e in b.edges])
     finally:
         b.free()
-    return new_verts, new_faces, islands_of(len(new_verts), edges), new_across
+    return new_verts, new_faces, islands_of(len(new_verts), edges), new_across, new_uvs
 
 
 def islands_of(verts_count, edges):
@@ -118,7 +142,8 @@ def fit(source_skin, target_skin, mapped):
 
 
 def take_hair(hair, keep):
-    """Vertices, faces and piece labels of the hair, with only the pieces keep() accepts."""
+    """Vertices, faces, piece labels, across (the sample's u) and the sample's UVs of the hair, with only the pieces
+    keep() accepts."""
     p = bm.get_co(hair)
     me = hair.data
     e = np.empty(len(me.edges) * 2, np.int32)
@@ -128,11 +153,12 @@ def take_hair(hair, keep):
     me.uv_layers.active.data.foreach_get("uv", uv)
     corner = np.empty(len(me.loops), np.int32)
     me.loops.foreach_get("vertex_index", corner)
-    across = np.zeros(len(p))
-    across[corner] = uv.reshape(-1, 2)[:, 0]
+    point_uv = np.zeros((len(p), 2))
+    point_uv[corner] = uv.reshape(-1, 2)
+    across = point_uv[:, 0]
     wanted = {k for k in range(island.max() + 1) if keep(p[island == k])}
     old_to_new = {}
-    verts, labels, widths = [], [], []
+    verts, labels, widths, uvs = [], [], [], []
     faces = []
     for poly in me.polygons:
         if island[poly.vertices[0]] not in wanted:
@@ -144,9 +170,10 @@ def take_hair(hair, keep):
                 verts.append(p[v])
                 labels.append(island[v])
                 widths.append(across[v])
+                uvs.append(point_uv[v])
             loop.append(old_to_new[v])
         faces.append(loop)
-    return np.array(verts), faces, np.array(labels), np.array(widths)
+    return np.array(verts), faces, np.array(labels), np.array(widths), np.array(uvs)
 
 
 def keep_bob(q):
@@ -190,8 +217,9 @@ def head_tree(body, face):
     return BVHTree.FromPolygons(points, polys, all_triangles=False)
 
 
-def build_object(name, verts, faces, labels, across, material, centre):
-    """The hair object: smooth locks with their position along the lock stored for the shader."""
+def build_object(name, verts, faces, labels, across, material, centre, uvs=None):
+    """The hair object: smooth locks with their position along the lock stored for the shader; uvs (one per point), the
+    sample's UVs for its strand detail."""
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts.tolist(), [], faces)
     me.update()
@@ -199,12 +227,12 @@ def build_object(name, verts, faces, labels, across, material, centre):
     bpy.context.scene.collection.objects.link(ob)
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     me.materials.append(material)
+    if uvs is not None:
+        add_sample_uvs(ob, uvs)
 
     ids, inv = np.unique(labels, return_inverse=True)
     rng = np.random.default_rng(11)
-    jitter = rng.random(len(ids))
     tip = np.zeros(len(verts))
-    ring = np.zeros(len(verts))
     tone = rng.random(len(ids))[inv]
     outer = np.ones(len(verts))
     tops = np.zeros(len(ids))
@@ -216,13 +244,6 @@ def build_object(name, verts, faces, labels, across, material, centre):
         tops[k] = z.max()
         means[k] = verts[here].mean(0)
         tip[here] = (z.max() - z) / max(np.ptp(z), 1e-4)
-        if jitter[k] < 0.3:
-            continue  # not every lock catches the light
-        at = RING_AT[name] + (jitter[k] - 0.65) * 0.05
-        width = 0.024 + jitter[k] * 0.02
-        u = across[here]
-        side = np.abs(2 * (u - u.min()) / max(np.ptp(u), 1e-4) - 1)
-        ring[here] = np.clip(1 - np.abs(tip[here] - at) / (width * (1 - 0.8 * side**2) + 1e-4), 0, 1)
 
     # Each lock is two sheets, front and back. Only the outer sheet carries the outline.
     for k in range(len(ids)):
@@ -235,7 +256,8 @@ def build_object(name, verts, faces, labels, across, material, centre):
                 outer[inv == k] = 0.0
 
     tint = np.full(len(verts), 1.0 if name == "hair_ponytail" else 0.0)
-    for attr_name, values in (("tip", tip), ("ring", ring * outer), ("tone", tone), ("tint", tint), ("strip", np.zeros(len(verts)))):
+    side = lock_side(verts, inv, tip)
+    for attr_name, values in (("tip", tip), ("side", side), ("tone", tone), ("tint", tint), ("strip", np.zeros(len(verts)))):
         a = me.attributes.new(attr_name, "FLOAT", "POINT")
         a.data.foreach_set("value", values.astype(np.float32))
     line_weight = outer.copy()
@@ -246,6 +268,62 @@ def build_object(name, verts, faces, labels, across, material, centre):
     for i, w in enumerate(line_weight.tolist()):
         group.add([i], w, "REPLACE")
     return ob, inv
+
+
+def lock_side(verts, inv, tip, bins=12):
+    """How far each point sits from its lock's centre line, 0 on the line to 1 at the lock's edge."""
+    side = np.zeros(len(verts))
+    for k in range(inv.max() + 1):
+        idx = np.where(inv == k)[0]
+        b = np.minimum((tip[idx] * bins).astype(int), bins - 1)
+        for j in np.unique(b):
+            here = idx[b == j]
+            off = np.linalg.norm(verts[here] - verts[here].mean(0), axis=1)
+            side[here] = off / max(off.max(), 1e-6)
+    return side
+
+
+def under_layer(verts, faces, inv, centre):
+    """1 where other hair lies over a point (outward from the head's centre), 0 on the outer hair."""
+    tree = BVHTree.FromPolygons(verts.tolist(), faces, all_triangles=False)
+    face_lock = np.array([inv[f[0]] for f in faces])
+    under = np.zeros(len(verts))
+    for i, co in enumerate(verts):
+        out = co - centre
+        out = out / max(np.linalg.norm(out), 1e-6)
+        start = co + out * UNDER_TWIN
+        hit, _, index, dist = tree.ray_cast(start.tolist(), out.tolist(), UNDER_REACH)
+        if hit is not None and face_lock[index] != inv[i]:
+            under[i] = 1.0
+    return under
+
+
+def add_sample_uvs(ob, uvs):
+    """The sample's UVs as the "sample" UV layer, and has_sample = 1, so the hair material draws its strand detail."""
+    me = ob.data
+    layer = me.uv_layers.get("sample") or me.uv_layers.new(name="sample")
+    corner = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", corner)
+    layer.data.foreach_set("uv", np.asarray(uvs, np.float32)[corner].ravel())
+    a = me.attributes.get("has_sample") or me.attributes.new("has_sample", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.ones(len(me.vertices), np.float32))
+
+
+def use_strand_image(material, image, piece=""):
+    """Puts a sample's hair texture into the hair material's strand detail (piece "" the bob, "_pony" the ponytail),
+    read as data, with its average brightness."""
+    image.colorspace_settings.name = "Non-Color"
+    if not image.packed_file:
+        image.pack()
+    px = np.empty(len(image.pixels), np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    seen = px[px[:, 3] > 0.5, :3]
+    mean = float((seen @ np.array([0.2126, 0.7152, 0.0722])).mean())
+    nodes = material.node_tree.nodes
+    nodes["strand_detail" + piece].image = image
+    nodes["strand_mean" + piece].outputs[0].default_value = mean
+    return mean
 
 
 def paint_strip(ob, verts, inv):
@@ -269,8 +347,9 @@ def paint_strip(ob, verts, inv):
     print("STRIP locks", chosen)
 
 
-def hair_material():
-    """Flat two-tone hair: pale at the root, a touch of periwinkle at the tips, one sharp highlight band."""
+def hair_material(centre):
+    """Two-tone hair: pale at the root, a touch of periwinkle at the tips, a darker under-layer, one highlight ring
+    round the head (centre: the head's centre, which the ring is measured from)."""
     m = bpy.data.materials.new("hair")
     m.use_nodes = True
     t = m.node_tree
@@ -318,7 +397,7 @@ def hair_material():
     grey = new("ShaderNodeRGBToBW")
     t.links.new(diffuse.outputs[0], to_rgb.inputs[0])
     t.links.new(to_rgb.outputs[0], grey.inputs[0])
-    lit = step(grey.outputs[0], 0.40, 0.025)
+    lit = step(grey.outputs[0], HAIR_CUT, 0.025)
 
     # Hair seen from behind (the bob's inner layers) always takes the shadow tone.
     geometry = new("ShaderNodeNewGeometry")
@@ -331,6 +410,16 @@ def hair_material():
     t.links.new(lit, both.inputs[0])
     t.links.new(front.outputs[0], both.inputs[1])
     lit = both.outputs[0]
+    # The bob's under-layer always takes the shadow tone, so its layers read apart (the brief).
+    over = new("ShaderNodeMath")
+    over.operation = "SUBTRACT"
+    over.inputs[0].default_value = 1.0
+    t.links.new(step(attr("under"), 0.5, 0.05), over.inputs[1])
+    covered = new("ShaderNodeMath")
+    covered.operation = "MULTIPLY"
+    t.links.new(lit, covered.inputs[0])
+    t.links.new(over.outputs[0], covered.inputs[1])
+    lit = covered.outputs[0]
 
     tip = attr("tip")
     light = mix(pal.HAIR, pal.HAIR_TIP, times(tip, 0.75))
@@ -340,12 +429,84 @@ def hair_material():
     colour = mix(colour, pal.HAIR_PONY, times(attr("tint"), PONY_TINT))  # the ponytail reads apart from the bob
     colour = mix(colour, pal.HAIR_PONY_END, times(attr("pony_fade"), PONY_FADE))  # and deepens to the stocking's blue at its tips
 
-    band = step(attr("ring"), 0.5, 0.06)
-    band_lit = new("ShaderNodeMath")
-    band_lit.operation = "MULTIPLY"
-    t.links.new(band, band_lit.inputs[0])
-    t.links.new(lit, band_lit.inputs[1])
-    colour = mix(colour, pal.HAIR_HIGHLIGHT, band_lit.outputs[0])
+    def math(op, a, b=None):
+        n = new("ShaderNodeMath")
+        n.operation = op
+        for socket, value in zip(n.inputs, (a, b)):
+            if value is None:
+                continue
+            if isinstance(value, float):
+                socket.default_value = value
+            else:
+                t.links.new(value, socket)
+        return n.outputs[0]
+
+    # Strand detail: a sample texture's brightness against its average, multiplied in where the mesh has its UVs. The
+    # bob and the ponytail come from different samples, so each has its texture; tint (1 on the ponytail) picks.
+    uv_map = new("ShaderNodeUVMap")
+    uv_map.uv_map = "sample"
+
+    def detail(piece):
+        picture = new("ShaderNodeTexImage")
+        picture.name = "strand_detail" + piece
+        t.links.new(uv_map.outputs["UV"], picture.inputs["Vector"])
+        bright = new("ShaderNodeRGBToBW")
+        t.links.new(picture.outputs["Color"], bright.inputs[0])
+        mean = new("ShaderNodeValue")
+        mean.name = "strand_mean" + piece
+        mean.outputs[0].default_value = 1.0
+        return math("DIVIDE", math("SUBTRACT", bright.outputs[0], mean.outputs[0]), mean.outputs[0])
+
+    on_bob, on_pony = detail(""), detail("_pony")
+    against = math("ADD", on_bob, math("MULTIPLY", math("SUBTRACT", on_pony, on_bob), attr("tint")))
+    factor = math("ADD", 1.0, math("MULTIPLY", math("MULTIPLY", against, attr("has_sample")), STRAND_DETAIL))
+    scaled = new("ShaderNodeVectorMath")
+    scaled.operation = "SCALE"
+    t.links.new(colour, scaled.inputs[0])
+    t.links.new(factor, scaled.inputs["Scale"])
+    colour = scaled.outputs["Vector"]
+
+    # Height on the head: the up component of the direction from the head's centre, per pixel.
+    rel = new("ShaderNodeVectorMath")
+    rel.operation = "SUBTRACT"
+    t.links.new(geometry.outputs["Position"], rel.inputs[0])
+    rel.inputs[1].default_value = tuple(float(c) for c in centre)
+    unit_dir = new("ShaderNodeVectorMath")
+    unit_dir.operation = "NORMALIZE"
+    t.links.new(rel.outputs["Vector"], unit_dir.inputs[0])
+    xyz = new("ShaderNodeSeparateXYZ")
+    t.links.new(unit_dir.outputs["Vector"], xyz.inputs[0])
+    tone = attr("tone")
+    target = math("ADD", math("MULTIPLY", math("SUBTRACT", tone, 0.5), 2 * RING_SHIFT), RING_UP)
+    off_bob = math("DIVIDE", math("ABSOLUTE", math("SUBTRACT", xyz.outputs["Z"], target)), RING_HALF)
+    off_pony = math("DIVIDE", math("ABSOLUTE", math("SUBTRACT", attr("tip"), PONY_RING)), PONY_RING_HALF)
+    tint = attr("tint")
+    off = math("ADD", off_bob, math("MULTIPLY", math("SUBTRACT", off_pony, off_bob), tint))
+    side = attr("side")
+    narrow = math("SUBTRACT", 1.0, math("MULTIPLY", math("MULTIPLY", side, side), 1.0 - RING_SIDE))
+    r = math("DIVIDE", off, narrow)
+    band = new("ShaderNodeMapRange")
+    band.inputs["From Min"].default_value = 1.0 - RING_SOFT
+    band.inputs["From Max"].default_value = 1.0 + RING_SOFT
+    band.inputs["To Min"].default_value = 1.0
+    band.inputs["To Max"].default_value = 0.0
+    band.clamp = True
+    t.links.new(r, band.inputs["Value"])
+    # Below the ring (lower on the head; along the lock on the ponytail), a deeper tone fading out.
+    below_bob = math("GREATER_THAN", math("SUBTRACT", target, xyz.outputs["Z"]), 0.0)
+    below_pony = math("GREATER_THAN", math("SUBTRACT", attr("tip"), PONY_RING), 0.0)
+    below = math("ADD", below_bob, math("MULTIPLY", math("SUBTRACT", below_pony, below_bob), tint))
+    fade = new("ShaderNodeMapRange")
+    fade.inputs["From Min"].default_value = 1.0
+    fade.inputs["From Max"].default_value = RING_UNDER
+    fade.inputs["To Min"].default_value = 1.0
+    fade.inputs["To Max"].default_value = 0.0
+    fade.clamp = True
+    t.links.new(r, fade.inputs["Value"])
+    deep = math("MULTIPLY", math("MULTIPLY", math("MULTIPLY", fade.outputs[0], below), lit), RING_DEEP)
+    colour = mix(colour, pal.HAIR_TIP, deep)
+    shine = math("MULTIPLY", math("MULTIPLY", band.outputs[0], lit), RING_STRENGTH)
+    colour = mix(colour, pal.HAIR_HIGHLIGHT, shine)
 
     # The cyan fades in from pale hair and is painted last, so no white band crosses it.
     strip = attr("strip")
@@ -626,7 +787,8 @@ def add_tie(point, normal, radius, bob_tree):
 def add_piece(name, source, keep, mirror_only, target_skin, tree, material, line, body_tree=None, bob=None):
     hair, face, others = import_sample(source)
     source_skin = skin_points(face, SKIN_SOURCE_SLOT)
-    verts, faces, labels, across = take_hair(hair, keep)
+    verts, faces, labels, across, uvs = take_hair(hair, keep)
+    image = next((n.image for m in hair.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.name.startswith(STRAND_IMAGE)), None)
     # The samples face +y. The bob is turned round; the ponytail is mirrored so it lands on her right.
     mapped = np.array([1.0, -1.0, 1.0]) if mirror_only else np.array([-1.0, -1.0, 1.0])
     s, offset = fit(source_skin, target_skin, mapped)
@@ -638,10 +800,17 @@ def add_piece(name, source, keep, mirror_only, target_skin, tree, material, line
     centre = (target_skin.min(0) + target_skin.max(0)) / 2
     placement = None
     if mirror_only:
-        verts, faces, labels, across = refine(verts, faces, across)
+        verts, faces, labels, across, uvs = refine(verts, faces, across, uvs)
         verts, *placement = place_ponytail(verts, faces, labels, bob, body_tree, centre)
     moved = push_out_of_head(verts, tree)
-    ob, inv = build_object(name, verts, faces, labels, across, material, centre)
+    ob, inv = build_object(name, verts, faces, labels, across, material, centre, uvs)
+    if image is not None:
+        mean = use_strand_image(material, image, "_pony" if mirror_only else "")
+        print(name, "strand detail from", image.name, "mean", round(mean, 3))
+    if name == "hair_bob":
+        under = under_layer(verts, faces, inv, centre)
+        ob.data.attributes.new("under", "FLOAT", "POINT").data.foreach_set("value", under.astype(np.float32))
+        print("hair_bob under-layer points", int(under.sum()), "of", len(under))
     print(name, "verts", len(verts), "pieces", inv.max() + 1, "scale", round(float(s), 4), "pushed out", moved)
     mod = mt.add_outline(ob, line, HULL)
     mod.vertex_group = "outline_w"
@@ -671,7 +840,7 @@ def main():
     face = bpy.data.objects["Face"]
     tree = head_tree(body, face)
     target_skin = skin_points(face, "face_skin")
-    material = hair_material()
+    material = hair_material((target_skin.min(0) + target_skin.max(0)) / 2)
     line = mt.outline_material("outline_hair", pal.HAIR_LINE)
     bob, verts, inv, _ = add_piece("hair_bob", BOB_SOURCE, keep_bob, False, target_skin, tree, material, line)
     paint_strip(bob, verts, inv)

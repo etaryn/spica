@@ -357,3 +357,4 @@ news" pushes against that. It lives in the reply prompt, so it's easy to drop.
 ## Late result
 
 - **`long-conversation` (B142) is still untested.** The rerun ERRORed with `labels_meaning: classifier output cut off at max tokens`. It started before the overlay raised `labels_max_tokens` from 16000 to 32000, so labelling over a long conversation outgrows the old cap once Gemini's thinking is counted. Rerun with the current `config/gemini.json`, or on Claude.
+- **`world-outreach-two-weeks` is still untested on Gemini.** It ERRORed with `labels_read: Unterminated string in JSON`: the same cut-off output. That lane started before the max-tokens fix and the 32000 cap, so it shows up here as a parse error. The same lane's `first-contact-interview`, `first-contact-visit` and `onboarding-music` passed. Rerun it with the current overlay.

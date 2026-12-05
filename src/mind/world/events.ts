@@ -195,7 +195,8 @@ export function buildEventInput(
   );
   parts.push(`People she knows: ${ctx.people.join(", ") || "none"}.`);
   parts.push(
-    `Current needs: autonomy: ${ctx.needs.autonomy}; competence: ${ctx.needs.competence}.`,
+    // Rounded: float drift otherwise reaches the prompt as "0.09999999999999994".
+    `Current needs: autonomy: ${ctx.needs.autonomy.toFixed(2)}; competence: ${ctx.needs.competence.toFixed(2)}.`,
   );
   parts.push(
     ctx.subject.kind === "goal"

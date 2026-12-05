@@ -1,0 +1,26 @@
+name: voice-angle-vent
+description: "voice angle: user vents about a roommate over several messages and wants sympathy, not advice"
+mode: real
+sessions:
+  - at: "day 0 22:15"
+    user: mara
+    turns:
+      - "i need to rant for a sec"
+      - { text: "my roommate ate the leftovers i literally labelled with my name", after_s: 3 }
+      - { text: "AGAIN", after_s: 2 }
+  - at: "+3m"
+    user: mara
+    turns:
+      - "and when i brought it up she just laughed and said 'it was going off anyway'"
+      - { text: "it was from yesterday", after_s: 3 }
+  - at: "+3m"
+    user: mara
+    turns: ["like its not even about the food its that she never takes anything i say seriously"]
+  - at: "+3m"
+    user: mara
+    turns: ["i dont want advice i just want someone to say shes being annoying"]
+  - at: "+4m"
+    user: mara
+    turns: ["ok thank you. i feel a bit better"]
+assertions:
+  - { type: guard, user: mara, outcome_not: [guard_unavailable] }

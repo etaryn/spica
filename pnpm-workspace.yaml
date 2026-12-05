@@ -1,3 +1,4 @@
 allowBuilds:
   esbuild: true
   ffmpeg-static: true
+  protobufjs: false

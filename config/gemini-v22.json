@@ -1,0 +1,49 @@
+{
+  "models": {
+    "provider": "gemini",
+    "reply": "gemini-4-neon",
+    "cheap": "gemini-3.8-flash",
+    "judge": "gemini-3.8-flash",
+    "life": "gemini-3.8-flash",
+    "core": "gemini-3.8-flash",
+    "user_mind": "gemini-3.8-flash",
+    "guard": "gemini-3.8-flash",
+    "turn_judge": "gemini-3.8-flash",
+    "labels": "gemini-3.8-flash",
+    "reply_effort": null,
+    "judge_effort": null,
+    "labels_max_tokens": 32000,
+    "guard_max_tokens": 4096,
+    "turn_judge_max_tokens": 2048
+  },
+  "prices": {
+    "gemini-4-neon": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.4,
+      "cache_write_5m": 0,
+      "cache_write_1h": 0
+    },
+    "gemini-3.8-flash": {
+      "input": 0.75,
+      "output": 4.5,
+      "cache_read": 0.075,
+      "cache_write_5m": 0,
+      "cache_write_1h": 0
+    }
+  },
+  "safety": {
+    "classifier_timeout_ms": 10000,
+    "classifier_max_tokens": 2048
+  },
+  "guard": {
+    "timeout_ms": 12000
+  },
+  "turn": {
+    "judge_timeout_ms": 10000
+  },
+  "prompts": {
+    "reply": "v22",
+    "voice_how_to_text": "v2"
+  }
+}

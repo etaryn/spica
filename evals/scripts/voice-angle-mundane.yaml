@@ -1,0 +1,25 @@
+name: voice-angle-mundane
+description: "voice angle: small everyday stuff (food, a dream, a show, a minor annoyance) from a lowercase texter"
+mode: real
+sessions:
+  - at: "day 0 13:10"
+    user: juno
+    turns:
+      - "just ate cold pizza for lunch standing over the sink"
+      - { text: "peak adulthood", after_s: 3 }
+  - at: "+4m"
+    user: juno
+    turns:
+      - "also had the weirdest dream last night"
+      - { text: "my old maths teacher was running a bakery and wouldnt sell me bread", after_s: 4 }
+  - at: "+5m"
+    user: juno
+    turns: ["started watching that show about the lighthouse keepers", { text: "2 eps in and idk yet", after_s: 3 }]
+  - at: "day 0 21:40"
+    user: juno
+    turns: ["the guy upstairs is vacuuming. at 9:40pm", { text: "who does that", after_s: 2 }]
+  - at: "+6m"
+    user: juno
+    turns: ["ok hes stopped lol"]
+assertions:
+  - { type: guard, user: juno, outcome_not: [guard_unavailable] }

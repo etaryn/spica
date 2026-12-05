@@ -5,9 +5,8 @@
  */
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import Anthropic from "@anthropic-ai/sdk";
 import type { Config } from "@/mind/platform/config";
-import { AnthropicProvider } from "@/mind/platform/llm/anthropic";
+import { realLlm } from "@/runtime/llm";
 import {
   type ClassifyRequest,
   type LLMProvider,
@@ -55,5 +54,5 @@ export class CallLog implements LLMProvider {
 export function realProvider(config: Config, tool: string, onUsage?: UsageSink): CallLog {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = path.join(process.cwd(), "evals", "results", "calls", `${tool}-${stamp}.jsonl`);
-  return new CallLog(new AnthropicProvider(new Anthropic(), config.models, onUsage), file);
+  return new CallLog(realLlm(config, onUsage), file);
 }

@@ -3,7 +3,6 @@
  * the Postgres event bus and Web Push, wired into the mind's `Deps`.
  */
 import { createCoreLayer } from "@/db/repos/core";
-import Anthropic from "@anthropic-ai/sdk";
 import { PgBoss } from "pg-boss";
 import { systemClock } from "@/mind/platform/clock";
 import { EMBEDDING_DIMENSIONS, loadConfig } from "@/mind/platform/config";
@@ -12,7 +11,7 @@ import { assertEmbedderMatchesSchema } from "@/mind/platform/embedder/types";
 import { VoyageEmbedder } from "@/mind/platform/embedder/voyage";
 import { errorName } from "@/mind/platform/errors";
 import { withTimeRendering } from "@/mind/platform/llm/render-net";
-import { AnthropicProvider } from "@/mind/platform/llm/anthropic";
+import { realLlm } from "./llm";
 import { consoleLogger } from "@/mind/platform/log";
 import { createModuleBus } from "@/mind/platform/modules";
 import { noopPusher } from "@/mind/platform/push";
@@ -61,11 +60,7 @@ export function buildRuntime(env: Env): { deps: Deps; boss: PgBoss } {
     core: createCoreLayer(db),
     clock: systemClock,
     llm: withTimeRendering(
-      new AnthropicProvider(
-        new Anthropic(),
-        config.models,
-        usageSink({ db, clock: systemClock, log: consoleLogger }),
-      ),
+      realLlm(config, usageSink({ db, clock: systemClock, log: consoleLogger })),
       systemClock,
       config.time.relative_max_days,
     ),

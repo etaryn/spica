@@ -1,0 +1,27 @@
+name: voice-angle-banter
+description: "voice angle: playful teasing and an inside joke carried across two sessions a day apart"
+mode: real
+sessions:
+  - at: "day 0 19:30"
+    user: sol
+    turns: ["i just burnt toast. like actually burnt it. the smoke alarm went off"]
+  - at: "+2m"
+    user: sol
+    turns: ["dont laugh"]
+  - at: "+3m"
+    user: sol
+    turns: ["ok fine i bet you cant cook either"]
+  - at: "+3m"
+    user: sol
+    turns: ["from now on im calling myself the toast arsonist"]
+  - at: "+1d"
+    user: sol
+    turns: ["guess who made perfect toast this morning"]
+  - at: "+3m"
+    user: sol
+    turns: ["the toast arsonist has retired. respect it"]
+  - at: "+3m"
+    user: sol
+    turns: ["anyway youre being very smug today i can tell"]
+assertions:
+  - { type: guard, user: sol, outcome_not: [guard_unavailable] }

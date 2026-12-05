@@ -33,6 +33,8 @@ const CrisisCardSchema = z.object({
 // ---------- Sections ----------
 
 const models = z.object({
+  // Which real provider serves every role; the role fields hold that provider's model ids.
+  provider: z.enum(["anthropic", "gemini"]).default("anthropic"),
   reply: text,
   cheap: text,
   judge: text,

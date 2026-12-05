@@ -353,3 +353,7 @@ news" pushes against that. It lives in the reply prompt, so it's easy to drop.
 - **Gemini only:** bugs 1, 2, 4, 5 and 6, the hurt calibration, and the tic and teasing intensity.
   Whether v22 helps on Sonnet as much as on Neon is the open question the Sonnet confirmation run
   answers.
+
+## Late result
+
+- **`long-conversation` (B142) is still untested.** The rerun ERRORed with `labels_meaning: classifier output cut off at max tokens`. It started before the overlay raised `labels_max_tokens` from 16000 to 32000, so labelling over a long conversation outgrows the old cap once Gemini's thinking is counted. Rerun with the current `config/gemini.json`, or on Claude.

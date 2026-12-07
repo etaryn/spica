@@ -15,6 +15,8 @@ Stop at the first failing step, fix the cause, and rerun that step.
    - A slice: its exit test `tests/exit/<slice>.test.ts` passes, with the leak canary and the
      side-channel check.
    - A prompt or process change: `pnpm eval --llm=fake --compare` shows no regressions.
+   - Every acceptance criterion from intake (the design doc's, or a fix's one line) is met by a
+     test or check that ran; name which one covers each.
 3. **Spec write-back** (v3 is the source of truth): every new table or column, config key, job and
    prompt version; for a finished slice, its compact §20 row plus its full row in
    `docs/spec-v3-history.md`; done §25 items moved there with their resolution, new open items added

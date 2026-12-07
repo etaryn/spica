@@ -26,9 +26,18 @@ Depth scales with the task: a one-file fix takes three lines; a slice takes a de
 5. **Ask once, batched.** AskUserQuestion with only the questions that change what gets built,
    recommended option first with its reason. Never ask what the code, spec or memory answers.
    Tuning items: settle each item's line with Ethan before any design.
-6. **Hand off by size.**
-   - **Fix or small change:** intent and assumptions in at most three lines, then build, test
-     first for logic (superpowers:test-driven-development). No brainstorming, no design doc.
+6. **Acceptance criteria.** Write what "done" means as checks, each a concrete input → expected
+   result or a measurable threshold, so they become the tests. A fix gets one: the failing case
+   that becomes its first test. A slice gets 3–7, which become its exit test cases and the
+   review-run checks; include one scope criterion (what must not reach core or another user).
+7. **Premortem (slices only).** "It's two weeks on and this slice failed. Why?" List 5–10
+   concrete causes (a leak path, a prompt that drifts, a review run that costs too much, a module
+   that should have been replaced and wasn't, a settled line misread). Pick the top 3 by
+   likelihood × impact and put a mitigation for each into the design.
+8. **Hand off by size.**
+   - **Fix or small change:** intent, assumptions and the acceptance criterion in at most three
+     lines, then build, test first for logic (superpowers:test-driven-development). No
+     brainstorming, no design doc.
    - **Slice or new module:** a design doc at `docs/YYYY-MM-DD-<slice>-design.md` (template
      below), settled with Ethan, then superpowers:writing-plans into `docs/superpowers/plans/`.
      Use superpowers:brainstorming only for design questions this intake left open.
@@ -56,6 +65,15 @@ Each one verified (with its source) or listed for Ethan.
 
 Per item: behaviour, where it lives (which mind, which module), config keys, prompt versions,
 schema changes.
+
+## Acceptance criteria
+
+3–7 checks, each input → expected result or a threshold; each names the test or review-run
+check that proves it.
+
+## Premortem
+
+Top 3 failure causes (of the 5–10 listed), each with its mitigation in the design above.
 
 ## Scope and leak check
 

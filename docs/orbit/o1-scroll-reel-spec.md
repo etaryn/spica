@@ -1,5 +1,9 @@
 # Orbit O1 v2: the scroll reel
 
+> **Since 2026-12-07 there is one repo:** orbit's files live on `main` beside the backend, which reads
+> `assets/model_v2/clips.json` and the renderer in place. Wording below about separate branches or
+> copying by hand is from before then.
+
 What comes after the reels proof of concept (`o1-reels-spec.md`): one test reel in which she stands in front of a
 giant screen playing a feed of reels, watches them over her shoulder, reacts to the camera and swipes to the next
 one. Her motion is written fresh for this reel, not taken from the clip library.

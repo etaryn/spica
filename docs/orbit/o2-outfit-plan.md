@@ -50,7 +50,7 @@ Nothing clips when she moves.
   never built in as folds. The pleats are the skirt's real shape.
 - Every file starts with a short plain-English header.
 - `.blend`, `.vrm`, textures and renders stay git-ignored.
-- Commit only when Ethan asks. Never merge `orbit` into `main`.
+- Commit only when Ethan asks. Work on `main` (one repo since 2026-12-07).
 - Placement is measured (probe step), not eyeballed. Ethan judges by renders.
 
 ## Review Focus

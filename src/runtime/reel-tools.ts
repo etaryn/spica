@@ -1,8 +1,8 @@
 /**
  * The reel's outside tools: Blender renders her frames with orbit's reel.py; ffmpeg fills and pans
  * the background and encodes the MP4. A failure carries the tool's last lines of stderr.
- * ponytail: Blender and the clips .blend are reached by configured paths into the orbit checkout;
- * ship them with the app before reels publish.
+ * ponytail: Blender and the clips .blend are reached by configured paths into this repo's
+ * git-ignored assets; ship them with the app before reels publish.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";

@@ -8,7 +8,7 @@ reached. Code fills each range, seeded by the find; no model writes the edit.
 
 To add one, copy `reels/drift.json`, change it, render it with `pnpm reels:review <image>`, set
 `reviewed: true` and commit it. The file name must match the `name` field. A format asking for a
-clip tag, face or framing `assets/reels/clips.json` lacks, or longer than `posts.reel.max_frames`,
+clip tag, face or framing `assets/model_v2/clips.json` lacks, or longer than `posts.reel.max_frames`,
 is skipped.
 
 Fields: `name` (lowercase letters, digits, hyphens), `medium` (`reel`), `min_skill` (0 to 1),

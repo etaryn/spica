@@ -2,7 +2,7 @@
  * `pnpm reels:review <image|video|reel.json> [seed]`: one reel for Ethan to watch, with no database
  * and no model call. Given a picture or video, it writes the edit list from the first reviewed reel
  * format; given an edit list (orbit's reel_poc.json, say), it renders that as written, with
- * relative background paths read from the orbit checkout as orbit's scripts read them. Real Blender
+ * relative background paths read from the repo root as orbit's scripts read them. Real Blender
  * and ffmpeg; the output lands in .data/reels/<time>/ (reel.json, reel.mp4).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ const manifest = loadManifest(posts.reel.manifest);
 const [format] = loadReelFormats(posts.reel.formats_dir, manifest, posts.reel.max_frames, console);
 if (!format) throw new Error("no valid reel format");
 
-// reel.py lives at <orbit>/assets/model_v2/build/reel.py.
+// reel.py lives at <repo>/assets/model_v2/build/reel.py.
 const orbitRoot = path.resolve(path.dirname(posts.reel.script), "../../..");
 let edit: EditList;
 if (input.endsWith(".json")) {

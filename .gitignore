@@ -1,13 +1,33 @@
 node_modules/
 .next/
 .env
-.env.local
+.env.*
+!.env.example
+.data/
+.superpowers/
+.worktrees/
+.pnpm-store/
 evals/results/
 *.log
 next-env.d.ts
 *.tsbuildinfo
-.superpowers/
-.worktrees/
-.pnpm-store/
+__pycache__/
 
-.data/
+# Her models: licences forbid committing modified copies, and everything here can be rebuilt
+*.vrm
+*.blend1
+assets/references/
+assets/model/*.blend
+assets/model/base/
+assets/model/renders/
+assets/model/tex/cloth/
+assets/model/tex/face/
+assets/model_v2/*.blend
+assets/model_v2/base/
+assets/model_v2/renders/
+assets/model_v2/reel_samples/
+
+# O2: her exported VRM, baked textures and player renders (rebuilt by o2/export)
+o2/model/
+o2/renders/
+o2/export.log

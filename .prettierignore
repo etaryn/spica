@@ -9,3 +9,5 @@ tsconfig.tsbuildinfo
 prompts/
 evals/**/*.yaml
 .superpowers/
+# Written by her renderer (reel.py -- manifest), not by hand
+assets/model_v2/clips.json

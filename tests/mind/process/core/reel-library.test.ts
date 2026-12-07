@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { eligibleFormats, loadManifest, loadReelFormats } from "@/mind/process/core/reel-library";
 
-const manifest = loadManifest("assets/reels/clips.json");
+const manifest = loadManifest("assets/model_v2/clips.json");
 const drift = JSON.parse(readFileSync("formats/reels/drift.json", "utf8"));
 
 function logs() {

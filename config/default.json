@@ -748,10 +748,10 @@
     },
     "reel": {
       "formats_dir": "formats/reels",
-      "manifest": "assets/reels/clips.json",
+      "manifest": "assets/model_v2/clips.json",
       "blender": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
-      "script": "../spica/assets/model_v2/build/reel.py",
-      "blend": "../spica/assets/model_v2/spica-v2-clips.blend",
+      "script": "assets/model_v2/build/reel.py",
+      "blend": "assets/model_v2/spica-v2-clips.blend",
       "crf": 18,
       "job_expire_seconds": 3600,
       "max_frames": 360

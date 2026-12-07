@@ -5,25 +5,33 @@
       "name": "idle",
       "frames": 96,
       "loops": true,
-      "tags": ["standing"]
+      "tags": [
+        "standing"
+      ]
     },
     {
       "name": "look_up",
       "frames": 48,
       "loops": false,
-      "tags": ["looking_up"]
+      "tags": [
+        "looking_up"
+      ]
     },
     {
       "name": "sit_edge",
       "frames": 96,
       "loops": true,
-      "tags": ["sitting_edge"]
+      "tags": [
+        "sitting_edge"
+      ]
     },
     {
       "name": "walk",
       "frames": 96,
       "loops": true,
-      "tags": ["walking"]
+      "tags": [
+        "walking"
+      ]
     }
   ],
   "faces": [
@@ -60,5 +68,10 @@
     "tongue_mischief",
     "practising_smile"
   ],
-  "framings": ["full", "waist", "face"]
+  "framings": [
+    "full",
+    "waist",
+    "face",
+    "stage"
+  ]
 }

@@ -1,0 +1,41 @@
+# Checks an O2 export: every VRM 1.0 required bone, every preset the player uses bound to her face, the arms-down
+# shape keys present, and every texture look.json names on disk.  python o2/export/check_vrm.py [model dir]
+import json
+import struct
+import sys
+from pathlib import Path
+
+MODEL = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "model")
+REQUIRED = """hips spine chest head neck leftUpperArm leftLowerArm leftHand rightUpperArm rightLowerArm rightHand
+leftUpperLeg leftLowerLeg leftFoot rightUpperLeg rightLowerLeg rightFoot leftEye rightEye""".split()  # chest, neck, eyes: required by the player
+PRESETS = "aa ih ou ee oh blink blinkLeft blinkRight happy angry sad relaxed surprised".split()
+
+
+def gltf(path):
+    b = path.read_bytes()
+    assert b[:4] == b"glTF", "not a glb"
+    n = struct.unpack("<I", b[12:16])[0]
+    return json.loads(b[20 : 20 + n])
+
+
+j = gltf(MODEL / "spica.vrm")
+vrm = j["extensions"]["VRMC_vrm"]
+bones = vrm["humanoid"]["humanBones"]
+missing = [b for b in REQUIRED if b not in bones]
+assert not missing, f"missing humanoid bones: {missing}"
+unbound = [p for p in PRESETS if not vrm["expressions"]["preset"].get(p, {}).get("morphTargetBinds")]
+assert not unbound, f"presets with no binds: {unbound}"
+# By node (Blender object) name: mesh data names change when the exporter's modifiers are applied.
+targets = {n["name"]: j["meshes"][n["mesh"]].get("extras", {}).get("targetNames", []) for n in j["nodes"] if "mesh" in n}
+for mesh in ("Body", "top", "belt", "skirt"):
+    assert "arms_down" in targets.get(mesh, []), f"{mesh} has no arms_down shape key"
+look = json.loads((MODEL / "look.json").read_text())
+files = {v for e in look.values() for k, v in e.items() if k in ("lit", "shade", "lining_lit", "lining_shade")}
+absent = sorted(f for f in files if not (MODEL / "tex" / f).exists())
+assert not absent, f"textures named in look.json but missing: {absent}"
+pose = json.loads((MODEL / "pose.json").read_text())["arms_down"]
+nodes = {i: n["name"] for i, n in enumerate(j["nodes"])}
+human_nodes = {nodes[b["node"]] for b in bones.values()}
+stray = [b for b in pose["bones"] if b not in human_nodes]
+assert not stray, f"arms-down turns on bones outside the humanoid: {stray}"
+print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(files)} textures, {len(pose['bones'])} posed bones")

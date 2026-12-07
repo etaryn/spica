@@ -2334,9 +2334,9 @@ post_tick (hourly) <- newest landed browse event
   logged and skipped): `min_skill`, `shots[]` (clip `tags`, `framing`, ranges for `azimuth` (its
   size; code gives the sign), `elevation`, `frames` and `pan`), `faces.warm` / `faces.low`,
   `grain`, `caption_pattern`, `reviewed` (ignored until Ethan flips it). One reviewed starter,
-  `drift` (walk, idle, look up). The clip manifest (`assets/reels/clips.json`) is copied by hand
-  from `orbit`.
-- **The seam with `orbit`** (`orbit:docs/orbit/o1-reels-spec.md`): the clip manifest, the edit list
+  `drift` (walk, idle, look up). The clip manifest is the renderer's own (`assets/model_v2/clips.json`),
+  read in place since the monorepo (§26, 2026-12-07).
+- **The seam with orbit** (`docs/orbit/o1-reels-spec.md`): the clip manifest, the edit list
   `reel.json` (`width`, `height`, per shot `clip`, `start`, `frames`, `face`, `azimuth`,
   `elevation`, `framing`, `x`, `background {file, offset, pan}`; `pan` always written) and
   transparent frames `shot-NN/NNNN.png`. A field changes only by agreement with the orbit side.
@@ -2366,8 +2366,8 @@ post_tick (hourly) <- newest landed browse event
   height 16:9 of it.
 - **Render** (`ReelTools`, a `CoreDeps` member like `webSources`, `runtime/reel-tools.ts`; the
   mind never spawns a process): `renderShots` runs Blender headless with orbit's `reel.py` and the
-  clips `.blend` (`posts.reel.blender`, `script`, `blend`: paths into the orbit checkout for now,
-  B147); `background` has ffmpeg (`ffmpeg-static`) fill 9:16, pan eased (smoothstep) along the
+  clips `.blend` (`posts.reel.blender`, `script`, `blend`: paths into the repo's git-ignored
+  `assets/model_v2/` for now, B147); `background` has ffmpeg (`ffmpeg-static`) fill 9:16, pan eased (smoothstep) along the
   overflowing axis, start a video at `offset` and retime it to 24 fps (a video shorter than its
   shot fails, naming it); her frames are lit as the stills were (`process/core/reel-light.ts`:
   tint toward the content's mean colour, rim glow in its brightest, both set once a shot from its
@@ -2402,7 +2402,7 @@ post_tick (hourly) <- newest landed browse event
   voice already says so). The rule 8 note is in §2.
 - **Tools:** `pnpm reels:review <image|video|reel.json> [seed]` renders one reel with real
   Blender and no model or database into `.data/reels/<time>/` (an edit list's relative background
-  paths are read from the orbit checkout). Quality is reviewed by eye, never an exit criterion.
+  paths are read from the repo root). Quality is reviewed by eye, never an exit criterion.
 - **Exit:** `tests/exit/phase-14.test.ts` (browse, appraisal, a reel draft with its MP4, caption
   and check, approve lands an `action` episode and moves her posts' goal, a rejected find leaves no
   trace, the MP4 has every shot's frames, the canary through the edit list, the side channel).
@@ -3044,11 +3044,24 @@ Ethan, not changed.
 - **B147.** Reels before they ship: the reel spec's Later list (blended moves and faces changing
   mid-shot, camera moves, her travelling across the frame, music with cuts on the beat, a larger
   clip library with `turn`), the soft shadow, overlay text and frames on reels, Blender with the clips `.blend` shipped beside the app in place of paths into
-  the orbit checkout, a Blender timeout, and a video find's length checked before Blender runs
+  the repo's git-ignored assets, a Blender timeout, and a video find's length checked before Blender runs
   (today a too-short video fails only at compositing; finds are images only). *O1 reels, before
   publishing.*
 - **B148.** A separate render queue for reels, with an in-flight state on `post` so the `today`
   and `pending` gates see a reel still rendering. *When two renders must run at once.*
+- **B149.** A fresh database can't be migrated: the `fact_kind` value `idea` is added and used in
+  the same transaction. Found on the Gemini day (`docs/gemini-day/gemini-run-report.md`, bug 3).
+  *Before users.*
+- **B150.** Goals that reflect adds are dropped silently once the seed goals fill
+  `core.goals.max_active` (`docs/gemini-day/gemini-core-findings.md` §8). *Tuning.*
+- **B151.** The "Things you want to bring up" idea is offered even when it breaks the thread (a
+  sci-fi question in the middle of a pizza argument; `docs/gemini-day/gemini-run-report.md`, tuning). *Tuning.*
+- **B152.** Core citation dates come out a day late (they carry the date of the reflect night), and
+  stacked time labels contradict each other (`docs/gemini-day/gemini-core-findings.md` §2–3).
+  Recheck on Claude. *Tuning.*
+- **B153.** Core: ideas turn into deeds in the snapshot, needs drain to the floor, anticipate sees
+  the outcome, and her life narrows to one theme (`docs/gemini-day/gemini-core-findings.md`).
+  Recheck on Claude: some of this may be Gemini's doing. *Tuning.*
 
 ---
 
@@ -3077,3 +3090,4 @@ Ethan, not changed.
 | 2026-10-18 | Her outward improvements (craft skill, new capabilities, updates) are set and timed by Ethan, not by her loops; in-world they read as her learning, outside they are also a marketing decision timed strategically. Her craft goal stays as her outward aim and core loops can't drop it (B109; since 2026-11-12 her posts' goal, which her appraisals move) | Ethan |
 | 2026-10-22 | No prompt is retried or regenerated after a failure: guard rewrites and re-asks, event regeneration, the day plan retry, cold-path job retries and the reply turn's retry after a failed generation are removed, so failures show as structural rather than being regenerated away. A flagged honesty-only reply is sent as is; a safety one gets the fallback line. SDK transport retries (timeouts, 529s) stay | Ethan |
 | 2026-11-12 | Reels only: there are no more stills in the social media pipeline (formats, poses, overlay text and the still renderer deleted). Her posts' goal is "Find friends and share her life"; getting better is an overall direction (Ethan's skill dial for everything she makes), not a goal. Edit lists come from seeded templates, no model | Ethan |
+| 2026-12-07 | One repo: the `orbit` branch (her model, clips, reels, O2 player) merged into `main` with its history and paths kept, beside the backend; the backend reads her renderer and clip manifest in place. Cleanup of finished plans and unused local files; the Gemini tuning branch deleted as obsolete (tag `gemini-day-2026-12-05`, findings kept in `docs/gemini-day/`, its backend bugs added as B149–B153) | Ethan |

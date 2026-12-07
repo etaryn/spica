@@ -34,7 +34,7 @@ handlers are in `src/worker/<engine>-jobs.ts`; every number is in `config/defaul
 | Outreach | §13 | `process/outreach/` | `reach-out/` |
 | Onboarding | §14 | `process/onboarding/`, `src/app/onboarding/` | `onboarding/` |
 | Module bus, public persona | §16 | `platform/{modules,social}.ts`, `src/modules/`, `process/core/public-persona.ts` | — |
-| Post engine, reels | §16a | `process/core/{browse,post*,reel-*}.ts`, `runtime/reel-tools.ts`, `formats/reels/`, `assets/reels/` | `post/` |
+| Post engine, reels | §16a | `process/core/{browse,post*,reel-*}.ts`, `runtime/reel-tools.ts`, `formats/reels/`, `assets/model_v2/` (her renderer, see Orbit) | `post/` |
 | Evals, review runs, inspector | §17 | `evals/`, `src/app/inspector/`, `src/db/repos/admin/` | `eval/` |
 | HTTP, SSE, push | §5 | `src/app/api/`, `src/server/`, `src/runtime/` | — |
 | Phases · open questions · backlog | §20 · §21 · §25 | `docs/spec-v3-history.md` (built-phase detail, done items) | — |
@@ -171,6 +171,43 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint and tests on every push to 
   `pnpm db:reset-self` (dev only).
 - TypeScript is pinned `~6.0` (typescript-eslint doesn't support 7 yet).
 <!-- Not yet decided: branch naming, commit style. -->
+
+## Orbit: her model and reels (tracks O1, O2...)
+One repo since 2026-12-07: her visual design and social-media pipeline lives beside the backend in
+`assets/model` (v1), `assets/model_v2` (v2, clips, reels), `o2/` and `docs/orbit/`. Python/Blender
+and the three.js player, not the TS app: `pnpm` checks don't cover it, its own checks below do.
+Her posts go straight to reels; still sprites only check her model.
+
+Design docs: `docs/orbit/o1-character-brief.md` (the look, source of truth) and
+`docs/orbit/o1-model.md` (the build, flaws, next stages). Choices the docs don't cover go in the
+Orbit section of `DECISIONS.md`. Clips: `docs/orbit/o1-clips-spec.md`. Reels:
+`docs/orbit/o1-reels-spec.md`, scroll reels `docs/orbit/o1-scroll-reel-spec.md`; doodles only when
+Ethan asks.
+
+- **v2 is her current model** (`docs/orbit/o1-v2-spec.md`, rig `docs/orbit/o1-v2-rig-spec.md`, later
+  choices in `DECISIONS.md`). Build from nothing: `sh assets/model_v2/build/run.sh`; every check:
+  `sh assets/model_v2/build/run_rig_check.sh`; colours: `assets/model_v2/build/palette.py`. It needs
+  v1's `spica-v1.blend`, `assets/model/tex/face/` and `assets/references/` (all git-ignored).
+- Her rest pose is the T-pose; `rig_poses.apply(arm, "arms_down")` is how she stands. Expressions:
+  `face_expr2.use(name)` is the current set of 32 (`expr2_defs.py`), `face_expr.use(name)` the
+  original 25. Render through `brow_over.render(scene)`, which puts her brows over her fringe.
+- Clips: `blender -b assets/model_v2/spica-v2.blend -P assets/model_v2/build/clips.py -- idle,walk,look_up,sit_edge`
+  makes `spica-v2-clips.blend`; check: `checks/check_clips.py -- clip <names>`; stills: `sh assets/model_v2/build/run_sprites.sh`.
+- Reels: `sh assets/model_v2/build/run_reel.sh [reel.json]` renders an edit list (default `build/reel_poc.json`) to
+  `renders/reel/reel.mp4` and checks it; renderer `reel.py`, review `reel_review.py`, manifest
+  `assets/model_v2/clips.json`, which the backend reads directly (`posts.reel` in config). A
+  manifest change is a seam change (§16a): run the reel tests too.
+- Scroll reels: `sh assets/model_v2/build/run_scroll.sh reels/<name> [preview]` builds a reel's own motion (`reels/<name>/motion.py`,
+  timed by its `reel.json`), renders her front on and lays her over the feed with its sound, to `renders/reels/<name>/`. A library
+  rebuild of clips (from `spica-v2.blend`) drops reel motions; rerun the reel.
+- **O2** (`docs/orbit/o2-plan.md`): reels rebuilt on Kyndred's setup, her VRM played in three.js (`o2/`). `sh o2/export/run.sh [views]`
+  exports `spica-v2.blend` to `o2/model/` (VRM + baked textures + `look.json` + `pose.json`, git-ignored), checks it and renders
+  the player beside Blender to `o2/renders/<view>_vs.png`; one still: `cd o2 && node record.js still <view>` (views in `o2/views.json`). Views `reel`/`reelq` are the reel look (`o2/player/look.js`); polish findings: `docs/orbit/o2-polish.md`.
+- v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
+  live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
+- `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids
+  committing modified copies).
+- Ethan judges by renders and gives short corrective feedback; measure placement, don't eyeball.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

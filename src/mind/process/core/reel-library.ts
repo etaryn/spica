@@ -58,7 +58,7 @@ const ManifestSchema = z.object({
 });
 export type ReelManifest = z.infer<typeof ManifestSchema>;
 
-/** The manifest is an asset copied from orbit, so a broken one fails loudly. */
+/** The manifest is written by her Blender renderer, so a broken one fails loudly. */
 export const loadManifest = (file: string): ReelManifest =>
   ManifestSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 

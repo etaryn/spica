@@ -1,0 +1,36 @@
+{
+  "_": "Camera views shared by the player and the Blender reference still. centre is in Blender metres (x right, y back, z up); height is how many metres the frame shows top to bottom at her; az turns the camera round her, 0 is the front. fov (degrees, vertical) makes it a perspective camera; look 'reel' is the player's reel presentation (look.js), player only.",
+  "chest": { "centre": [0, -0.02, 1.3], "height": 0.9, "w": 1080, "h": 1920, "az": 0 },
+  "face": { "centre": [0, -0.05, 1.445], "height": 0.3, "w": 900, "h": 900, "az": 0 },
+  "faceq": { "centre": [0, -0.05, 1.445], "height": 0.3, "w": 900, "h": 900, "az": 35 },
+  "full": { "centre": [0, -0.02, 0.83], "height": 1.8, "w": 1080, "h": 1920, "az": 0 },
+  "fullq": { "centre": [0, -0.02, 0.83], "height": 1.8, "w": 1080, "h": 1920, "az": 25 },
+  "fullback": { "centre": [0, -0.02, 0.83], "height": 1.8, "w": 1080, "h": 1920, "az": 180 },
+  "reelfull": {
+    "centre": [0, -0.02, 0.83],
+    "height": 1.8,
+    "w": 1080,
+    "h": 1920,
+    "az": 0,
+    "fov": 24,
+    "look": "reel"
+  },
+  "reel": {
+    "centre": [0, -0.02, 1.4],
+    "height": 0.6,
+    "w": 1080,
+    "h": 1920,
+    "az": 0,
+    "fov": 24,
+    "look": "reel"
+  },
+  "reelq": {
+    "centre": [0, -0.02, 1.4],
+    "height": 0.6,
+    "w": 1080,
+    "h": 1920,
+    "az": 25,
+    "fov": 24,
+    "look": "reel"
+  }
+}

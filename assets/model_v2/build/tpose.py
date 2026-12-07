@@ -185,6 +185,10 @@ def main():
     skin.neck_and_bust()
     zone = (np.abs(p_tee[:, 0]) > SHOULDER_ZONE_X[0]) & (np.abs(p_tee[:, 0]) < SHOULDER_ZONE_X[1]) & (p_tee[:, 2] > SHOULDER_ZONE_Z)
     skin.W = rig.finish(bm.smooth_field(skin.W, bm.edges_of(body), zone, SHOULDER_ROUNDS))
+    neck = rig.neck_zone(body, arm)
+    smoothed = rig.finish(bm.smooth_field(skin.W, bm.edges_of(body), neck, rig.NECK_SMOOTH_ROUNDS))
+    print("RIG neck weights smoothed:", int(neck.sum()), "points; changed outside the neck:", int((np.abs(smoothed - skin.W).max(1)[~neck] > 1e-6).sum()))
+    skin.W = smoothed
     rig.write_group(body, skin.W, bones)
     rig.attach(body, arm)
 

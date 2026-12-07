@@ -444,3 +444,30 @@ def face_parts(arm):
         for g in [g for g in ob.vertex_groups if g.name.startswith(("J_", "Root")) and g.name not in keep]:
             ob.vertex_groups.remove(g)
         attach(ob, arm)
+
+
+NECK_SMOOTH_ROUNDS = 60  # Smooth Vertex Weights passes on her neck: measured best of 10/30/60 (docs/orbit/o2-rig.md)
+NECK_SMOOTH_BELOW = -0.005  # down to just under the neck's base: further, the twist sheared the top's strip round her neck against her bare shoulder
+
+
+def neck_zone(body, arm):
+    """Her neck, for smoothing its weights (Blender's Smooth Vertex Weights: each point's weights averaged with its
+    neighbours, all groups): within 7 cm of the neck's bone and down to just under its base, but not the open rim at its
+    top where her face joins, so the seam keeps the weights the face's edge was made to match."""
+    p = bm.get_co(body)
+    head = lambda n: np.array(arm.matrix_world @ arm.data.bones[n].head_local)  # noqa: E731
+    a, b = head("J_Bip_C_Neck"), head("J_Bip_C_Head")
+    ab = b - a
+    t = (p - a) @ ab / (ab @ ab)
+    across = np.linalg.norm(p - (a + np.clip(t, 0, 1)[:, None] * ab), axis=1)
+    count = {}
+    for f in body.data.polygons:
+        vs = list(f.vertices)
+        for u, v in zip(vs, vs[1:] + vs[:1]):
+            k = (min(u, v), max(u, v))
+            count[k] = count.get(k, 0) + 1
+    rim = np.zeros(len(p), bool)
+    for (u, v), c in count.items():
+        if c == 1:
+            rim[[u, v]] = True
+    return (across < 0.07) & (t * np.linalg.norm(ab) > NECK_SMOOTH_BELOW) & ~(rim & (p[:, 2] > a[2]))

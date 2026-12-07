@@ -1,4 +1,4 @@
-# Makes her hoodie respond to her arms. Runs on spica-v2-tpose.blend and saves spica-v2-drape.blend.
+# Makes her hoodie respond to her arms, or with the O2 outfit only removes the skin it covers. Runs on spica-v2-outfit.blend and saves spica-v2-drape.blend.
 # One cloth simulation per key arm position, from her T-pose rest, is stored as shape keys that blend in by the arm's angle.
 # Then the skin hidden under the hoodie is removed: the simulation needed her whole body to collide with.
 import os
@@ -226,6 +226,12 @@ def add_shapes(arm, hoodie, moves, points):
 
 
 def main():
+    body = bpy.data.objects["Body"]
+    if "hoodie" not in bpy.data.objects:  # the O2 outfit has nothing to simulate: only the skin it covers goes
+        rig.delete_faces(body, list(body["hidden_faces"]))
+        del body["hidden_faces"]
+        bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / "spica-v2-drape.blend"))
+        return
     arm, hoodie, body = bpy.data.objects["Armature"], bpy.data.objects["hoodie"], bpy.data.objects["Body"]
     points = bm.get_co(hoodie)
     edges = bm.edges_of(hoodie)

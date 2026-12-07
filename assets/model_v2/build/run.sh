@@ -4,7 +4,7 @@ B="/c/Program Files/Blender Foundation/Blender 5.2/blender.exe"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 R="$ROOT/renders/current"
 mkdir -p "$R"
-WANT="HEIGHT|HEAD|RIG|DRAPE|EXPR|LIDS|DREW|TBODY|TPOSE|FIT|zip |hair_ponytail tip|Error|Traceback|  File"
+WANT="HEIGHT|HEAD|RIG|DRAPE|EXPR|LIDS|DREW|TBODY|TPOSE|FIT|OUTFIT|zip |hair_ponytail tip|Error|Traceback|  File"
 
 step() {  # stops at the first failure: a later step would quietly use the last good file
   out=$("$@" 2>&1)
@@ -17,7 +17,7 @@ step "$B" -b "$ROOT/spica-v2-body.blend" --python-exit-code 1 -P "$ROOT/build/he
 step env SPICA_ARM_TILT=-62 SPICA_STAGE=-t "$B" -b --factory-startup --python-exit-code 1 -P "$ROOT/build/body.py"
 step env SPICA_STAGE=-t "$B" -b "$ROOT/spica-v2-body-t.blend" --python-exit-code 1 -P "$ROOT/build/head.py"
 step "$B" -b "$ROOT/spica-v2-head-t.blend" --python-exit-code 1 -P "$ROOT/build/tbody.py"
-for stage in "head shoulders" "shoulders clothes" "clothes hair" "hair accents" "accents tpose" "tpose drape" "drape expressions"; do
+for stage in "head shoulders" "shoulders clothes" "clothes hair" "hair accents" "accents tpose" "tpose outfit" "outfit drape" "drape expressions"; do
   set -- $stage
   step "$B" -b "$ROOT/spica-v2-$1.blend" --python-exit-code 1 -P "$ROOT/build/$2.py"
 done

@@ -29,6 +29,9 @@ LEG_LINE = (0.787, 0.88, 0.14, 0.03)  # the briefs' leg openings: height at her 
 ZIP_BOTTOM = NECK_Z + NECK_BAND - 0.10
 TOP_EASE, BELT_EASE, BRIEFS_EASE = 0.003, 0.011, 0.002  # each off her skin
 EDGE_W = 0.005  # the edging round the armholes
+WAISTBAND_W = 0.003  # the briefs' waistband line
+BAND_RAMP = 0.02  # how far from an edge its distance is kept, for drawing bands along it
+EDGE_STEP = 0.0005  # how finely an edge is sampled for that distance: well under a band's width
 ZIP_TAPE = 0.008  # the zip's tape; its teeth are the middle 30%
 HIDE_RINGS = 1  # rings of skin kept under each edge: two let neck skin under the band fold through it as her head turns
 ARM_BONES = ("UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little")
@@ -148,28 +151,32 @@ def normals_of(points, faces):
     return n.reshape(-1, 3).astype(float)
 
 
-def edge_mask(faces, n):
-    """Which points lie on the sheet's open edge."""
+def edge_field(points, faces, mask):
+    """Each point's distance to the sheet's open edge where both ends of an edge are masked, as 1 at the edge falling
+    to 0 at BAND_RAMP. The material switches colour where it crosses band_cut(width): a distance blends evenly across
+    a triangle, so the band's edge stays clean on a coarse mesh."""
     count = {}
     for f in faces:
         for a, b in zip(f, f[1:] + f[:1]):
             k = (min(a, b), max(a, b))
             count[k] = count.get(k, 0) + 1
-    on = np.zeros(n, bool)
+    samples = []
     for (a, b), c in count.items():
-        if c == 1:
-            on[[a, b]] = True
-    return on
-
-
-def band_near(points, mask, width):
-    """1 within width of the masked points, fading to 0 over 0.8 mm."""
-    tree = KDTree(int(mask.sum()))
-    for i, c in enumerate(points[mask].tolist()):
-        tree.insert(c, i)
+        if c == 1 and mask[a] and mask[b]:
+            steps = max(2, int(np.ceil(np.linalg.norm(points[b] - points[a]) / EDGE_STEP)) + 1)
+            samples += [points[a] + (points[b] - points[a]) * s for s in np.linspace(0, 1, steps)]
+    if not samples:
+        raise ValueError("edge_field: no open edge left by the mask; check the placement heights")
+    tree = KDTree(len(samples))
+    for i, c in enumerate(samples):
+        tree.insert(c.tolist(), i)
     tree.balance()
     d = np.array([tree.find(c)[2] for c in points.tolist()])
-    return np.clip((width - d) / 0.0008, 0, 1)
+    return np.clip(1 - d / BAND_RAMP, 0, 1)
+
+
+def band_cut(width):
+    return 1 - width / BAND_RAMP
 
 
 def set_attr(ob, name, values):
@@ -217,10 +224,11 @@ class Skin:
 
 SKIRT_TOP, SKIRT_HEM, HIP_Z = 1.025, 0.75, 0.86  # the skirt's waist (inside the belt), its hem, the widest part of her hips
 FLARE = 1.10  # the hem's distance from her middle, as a share of her hips'
-SKIRT_EASE, HIP_CLEAR, UNDER_BELT = 0.003, 0.01, 0.004  # the waist off her skin; how far the skirt stays off her hips on the way down
-PLEATS, PLEAT_DEPTH, ROWS = 24, 0.008, 12
-PHASES = (0.0, 0.33, 0.66, 0.93, 0.999)  # columns across one knife pleat; the last two make the narrow line along its fold
+SKIRT_EASE, HIP_CLEAR, UNDER_BELT = 0.003, 0.01, 0.006  # the waist off her skin; how far the skirt stays off her hips on the way down
+PLEATS, PLEAT_DEPTH, ROWS = 24, 0.008, 24  # rows fine enough that her light crosses each pleat smoothly, not in triangles
+PHASES = (0.0, 0.33, 0.66, 0.93, 0.999)  # columns across one knife pleat; the last two make the narrow band along its fold, where it turns under
 CHAINS = 12
+LEG_STEPS = 6  # how many places along her thigh its size is measured, for keeping the skirt off it
 
 
 def profile(angles, values, bins=48):
@@ -246,7 +254,7 @@ def skirt_points(skin):
         return profile(np.arctan2(d[:, 1], d[:, 0]), np.hypot(d[:, 0], d[:, 1]), bins=96)  # fine bins: a coarse bin's largest radius stands proud of her sides
 
     waist, hips = outline(SKIRT_TOP), outline(HIP_Z)
-    body_at = {round(z, 5): outline(z) for z in np.linspace(SKIRT_TOP, SKIRT_HEM, ROWS + 1) if z < BELT_BOTTOM}  # her hips, then her thighs
+    body_at = {round(z, 5): outline(z) for z in np.linspace(SKIRT_TOP, SKIRT_HEM, ROWS + 1)}  # her waist under the belt, her hips, then her thighs
 
     def radius(t, a):
         z = SKIRT_TOP + (SKIRT_HEM - SKIRT_TOP) * t
@@ -316,9 +324,16 @@ def build_skirt(skin, line):
     s = cl.smooth_steps(-pts[:, 2], -BELT_BOTTOM, -(BELT_BOTTOM - 0.05))[:, None]  # her skin's weights under the belt, the chains' from 5 cm below it
     W = rig.finish((1 - s) * skinW + s * chainW)
     down = carried(waist_row, skin.co, skin.down)[column]
-    cloth = cl.cloth_material("skirt", pal.SKIRT, pal.SKIRT_SHADE, pal.SKIRT_SHADE, pal.SKIRT_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.PLEAT, pal.PLEAT))
+    cloth = cl.cloth_material("skirt", pal.SKIRT, pal.SKIRT_SHADE, pal.SKIRT_SHADE, pal.SKIRT_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.PLEAT, pal.PLEAT_SHADE))
     ob = skin.dress("skirt", pts, pts, faces, cloth, line, W=W, down=down)
     set_attr(ob, "fade_t", (ph > 0.95).astype(float))
+    # Each pleat's fold is a crease, so her light changes there as on real pressed cloth, rather than smearing round it.
+    e = np.empty(len(ob.data.edges) * 2, np.int64)
+    ob.data.edges.foreach_get("vertices", e)
+    e = e.reshape(-1, 2)
+    fold = (ph[e[:, 0]] > 0.99) | (ph[e[:, 0]] < 0.01)
+    sharp = ob.data.attributes.get("sharp_edge") or ob.data.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    sharp.data.foreach_set("value", fold & (e[:, 0] % cols == e[:, 1] % cols))  # the upright edges along each fold
     legs = []
     for side in "LR":
         bone = skin.arm.data.bones["J_Bip_%s_UpperLeg" % side]
@@ -327,7 +342,9 @@ def build_skirt(skin, line):
         d = tail - head
         s_ = np.clip((on - head) @ d / (d @ d), 0, 1)
         dist = np.linalg.norm(on - (head + s_[:, None] * d), axis=1)
-        legs.append(["J_Bip_%s_UpperLeg" % side, float(np.percentile(dist, 95))])
+        steps = np.linspace(0, 1, LEG_STEPS)
+        radii = [float(np.percentile(dist[np.abs(s_ - x) < 0.6 / (LEG_STEPS - 1)], 95)) for x in steps]  # her thigh, tapering to the knee
+        legs.append(["J_Bip_%s_UpperLeg" % side, radii])
     skin.arm["skirt_chains"] = CHAINS
     skin.arm["skirt_legs"] = json.dumps(legs)
     return ob, pts, W, down
@@ -337,7 +354,7 @@ BUCKLE_X, BUCKLE = 0.039, (0.030, 0.032, 0.003)  # across from her middle (her l
 STRAP_W, STRAP_LEN, STRAP_T, STRAP_OFF = 0.016, 0.10, 0.003, 0.011  # the hanging strap end, and how far it lies off the skirt
 CHARM_R, CHARM_T = 0.011, 0.0025
 PULL = (0.005, 0.0015, 0.012)
-LINE_THIN = 0.0006  # the outline on the small pieces
+LINE_THIN = 0.00045  # the outline on the small pieces
 
 
 def box(centre, size):
@@ -411,12 +428,12 @@ def main():
     line = bpy.data.materials["outline_cloth"]
     on_top = lambda p: top_field(p, skin.share(p, ARM_BONES))  # noqa: E731
 
-    top_cloth = cl.cloth_material("top", pal.TOP, pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE))
+    top_cloth = cl.cloth_material("top", pal.TOP, pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE), ends_cut=band_cut(EDGE_W))
     top_rest, top_shell, top_faces = skin.piece(on_top, lambda p: TOP_EASE + 0.0025 * np.clip((p[:, 2] - NECK_Z) / NECK_BAND, 0, 1))  # the high neck stands a little off her neck toward its top
     top_W, top_down = rig.finish(carried(top_rest, skin.co, skin.W)), carried(top_rest, skin.co, skin.down)
     top = skin.dress("top", top_rest, top_shell, top_faces, top_cloth, line, W=top_W, down=top_down)
-    rim = edge_mask(top_faces, len(top_rest)) & (top_rest[:, 2] < NECK_Z + NECK_BAND - 0.003) & (top_rest[:, 2] > TOP_HEM + 0.003)
-    set_attr(top, "fade_t", band_near(top_rest, rim, EDGE_W))
+    rim = (top_rest[:, 2] < NECK_Z + NECK_BAND - 0.003) & (top_rest[:, 2] > TOP_HEM + 0.003)  # the armholes: not the neck's top or the hem
+    set_attr(top, "fade_t", edge_field(top_rest, top_faces, rim))
 
     belt_cloth = cl.cloth_material("belt", pal.BELT, pal.BELT_SHADE, pal.BELT_SHADE, pal.BELT_SHADE, soft=cl.CLOTH_SOFT)
     belt_rest, belt_shell, belt_faces = skin.piece(belt_field, lambda p: np.full(len(p), BELT_EASE))
@@ -427,10 +444,10 @@ def main():
     if LOWER == "skirt":
         skirt, under_rest, under_W, under_down = build_skirt(skin, line)
         under_faces = [list(f.vertices) for f in skirt.data.polygons]
-        briefs_cloth = cl.cloth_material("briefs", pal.BRIEFS, pal.BRIEFS_SHADE, pal.BRIEFS_SHADE, pal.BRIEFS_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE))
+        briefs_cloth = cl.cloth_material("briefs", pal.BRIEFS, pal.BRIEFS_SHADE, pal.BRIEFS_SHADE, pal.BRIEFS_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE), ends_cut=band_cut(WAISTBAND_W))
         rest, shell, faces = skin.piece(briefs_field, lambda p: np.full(len(p), BRIEFS_EASE))
         briefs = skin.dress("briefs", rest, shell, faces, briefs_cloth, line)
-        set_attr(briefs, "fade_t", band_near(rest, edge_mask(faces, len(rest)) & (rest[:, 2] > BRIEFS_TOP - 0.003), 0.003))
+        set_attr(briefs, "fade_t", edge_field(rest, faces, rest[:, 2] > BRIEFS_TOP - 0.003))
         covered |= briefs_field(skin.co) > 0
     else:  # the fallback: the strap hangs over her shorts and moves with them
         shorts = bpy.data.objects["shorts"]

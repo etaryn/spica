@@ -44,7 +44,8 @@ LAYERS_TOGETHER = 0.015  # layers of the hood this close move as one when pushed
 FLAP_BACK = (0.01, 0.06)  # from the first depth to the second the hood stops moving
 SEAM_SLIT = 0.008  # the hem seam's edges that stretching pulled this far apart are sewn back together
 BODY_GAP = 0.010  # the cloth stays at least this far off her skin
-OUTLINE_WIDTH = 0.0016
+OUTLINE_WIDTH = mt.LINE_CLOTH
+ENDS_CUT_SOFT = 0.02  # how softly a band drawn with ends_cut changes colour, in fade_t (about 0.4 mm of distance)
 STRETCH_FROM = 1.12  # the cloth is untouched above this height, which is below her armholes
 HEM_BOTTOM = 0.81  # where the hem ends: below the widest part of her hips, for the oversized look
 CROTCH = 0.787  # height of her crotch
@@ -569,8 +570,10 @@ def keep_off_body(verts, faces, body, under=None, together=None):
     return verts + change
 
 
-def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03, crease=None, metal=None, ends=None):
-    """Flat cloth: lit and shadow tones outside, the lining colour inside."""
+def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03, crease=None, metal=None, ends=None, ends_cut=None):
+    """Flat cloth: lit and shadow tones outside, the lining colour inside. With ends, the fade_t attribute fades to
+    those colours; with ends_cut too, it switches to them sharply where fade_t crosses ends_cut, so a band drawn from
+    a distance field keeps a clean edge however coarse the mesh."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -601,13 +604,21 @@ def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03,
         if far:
             height = new("ShaderNodeAttribute")
             height.attribute_name = "fade_t"
+            fade = height.outputs["Fac"]
+            if ends_cut is not None:
+                edge = new("ShaderNodeMapRange")
+                edge.inputs["From Min"].default_value = ends_cut - ENDS_CUT_SOFT
+                edge.inputs["From Max"].default_value = ends_cut + ENDS_CUT_SOFT
+                edge.clamp = True
+                t.links.new(fade, edge.inputs["Value"])
+                fade = edge.outputs[0]
             for socket, near_colour, far_colour, tag in ((n.inputs["A"], dark, far[1], "fade_shade"), (n.inputs["B"], light, far[0], "fade_lit")):
                 g = new("ShaderNodeMix")
                 g.data_type = "RGBA"
                 g.name = tag
                 g.inputs["A"].default_value = linear(near_colour)
                 g.inputs["B"].default_value = linear(far_colour)
-                t.links.new(height.outputs["Fac"], g.inputs["Factor"])
+                t.links.new(fade, g.inputs["Factor"])
                 t.links.new(g.outputs["Result"], socket)
         t.links.new(step.outputs[0], n.inputs["Factor"])
         return n.outputs["Result"]

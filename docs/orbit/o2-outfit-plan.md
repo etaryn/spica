@@ -1,5 +1,7 @@
 # Her new outfit (option 1): implementation plan
 
+> **Status 2026-12-07:** Tasks 1-6 are built and the code has moved on from the snippets below (skirt settling, edge bands, outline widths, pleat colours: see `outfit.py`, `rig_poses.py` and `DECISIONS.md`). Read the code, not these snippets. Task 7 onward is on hold while paid outfits are researched (`o2-outfit.md`).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace her cream hoodie and denim shorts with the night-sky casual outfit:

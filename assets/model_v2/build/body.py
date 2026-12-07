@@ -238,7 +238,7 @@ def main():
     sub = ob.modifiers.new("subsurf", "SUBSURF")
     sub.levels = 2
     sub.render_levels = 2
-    mt.add_outline(ob, mt.outline_material("outline_skin", pal.OUTLINE_SKIN), 0.0018)
+    mt.add_outline(ob, mt.outline_material("outline_skin", pal.OUTLINE_SKIN), mt.LINE_SKIN)
 
     bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / ("spica-v2-body%s.blend" % bm.STAGE)))
 

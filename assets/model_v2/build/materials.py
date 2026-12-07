@@ -3,6 +3,8 @@ import bpy
 
 from palette import linear
 
+LINE_SKIN, LINE_CLOTH = 0.0013, 0.0011  # her outline widths, skin and clothes: light enough to read as drawn, whole at full-body size
+
 
 def toon(name, base, shade, cut=0.45, soft=0.03):
     """Flat two-tone material: the light's strength is cut into base or shade by a colour ramp."""

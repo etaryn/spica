@@ -423,7 +423,7 @@ def face_outline(face, line):
     t.links.new(transparent.outputs[0], o.inputs[0])
     twin.data.materials.clear()
     twin.data.materials.append(hide)
-    mod = mt.add_outline(twin, line, 0.0016)
+    mod = mt.add_outline(twin, line, mt.LINE_CLOTH)
     group = twin.vertex_groups.new(name="outline_w")
     for i in range(len(twin.data.vertices)):
         group.add([i], 0.0 if i in rim else 1.0, "REPLACE")
@@ -446,7 +446,7 @@ def main():
     ob.data.materials.clear()
     ob.data.materials.append(skin)
     join_neck(ob, skull)
-    mt.add_outline(ob, line, 0.0018)
+    mt.add_outline(ob, line, mt.LINE_SKIN)
 
     slot = next(i for i, m in enumerate(face.data.materials) if SKIN_SLOT in m.name)
     source = face.data.materials[slot]

@@ -77,7 +77,12 @@ def lower_arms(arm, share):
     bpy.context.view_layer.update()
 
 
-SKIRT_CLEAR = 0.012  # how far the skirt's chains stay off the surface of her thighs
+SKIRT_CLEAR = 0.02  # how far the skirt's chains stay off her thighs: the cloth between two chains runs straight, so it dips about 1 cm closer
+FULL_CLEAR_AT = 15  # degrees a thigh turns from where it was built before the skirt keeps the full clearance off it; less, a share of it
+SPREAD = 0.6  # how much of a chain's lift the chains either side of it share
+SWING = (-30, 110)  # the angles a skirt bone may take in its plane: from straight down (0) out past level, never straight up
+SAMPLES = (0.25, 0.5, 0.75, 1.0)  # where along a skirt bone it is tested against her thighs
+ROUNDING = 1e-4  # metres a test may miss by
 
 
 def point(arm, pb, direction):
@@ -89,38 +94,84 @@ def point(arm, pb, direction):
 
 
 def settle_skirt(arm):
-    """Pushes each skirt chain off her thighs in the pose she is in, bone by bone from her waist down. Each bone is
-    tested along its length, and pushed to the side of the thigh it starts from, so the skirt goes over her lap when
-    she sits rather than under her thigh."""
+    """Settles each skirt chain off her thighs in the pose she is in, bone by bone from her waist down. A bone that
+    meets a thigh swings, in its own upright plane out from her middle, to the nearest angle that clears both thighs
+    along its length: so the skirt's front lies over her lap when she sits, and lifts over her thigh as she walks,
+    rather than sliding round or between her legs."""
     if "skirt_legs" not in arm:
         return
     bpy.context.view_layer.update()
-    caps = [(arm.pose.bones[n].head.copy(), arm.pose.bones[n].tail.copy(), r + SKIRT_CLEAR) for n, r in json.loads(arm["skirt_legs"])]
+    legs = json.loads(arm["skirt_legs"])  # [bone, [her thigh's radius at even steps from hip to knee]]
+    caps = [(arm.pose.bones[n].head.copy(), arm.pose.bones[n].tail.copy(), radii) for n, radii in legs]
+    rest_caps = [(arm.data.bones[n].head_local.copy(), arm.data.bones[n].tail_local.copy(), radii) for n, radii in legs]
 
-    def off_axis(at, a, b):
+    def gap(at, cap):
+        """How far a point lies outside her thigh (negative inside)."""
+        a, b, radii = cap
         ab = b - a
-        return at - (a + ab * max(0.0, min(1.0, (at - a).dot(ab) / ab.dot(ab))))
+        s = max(0.0, min(1.0, (at - a).dot(ab) / ab.dot(ab)))
+        i = min(int(s * (len(radii) - 1)), len(radii) - 2)
+        f = s * (len(radii) - 1) - i
+        return (at - (a + ab * s)).length - (radii[i] + (radii[i + 1] - radii[i]) * f)
 
-    for c in range(int(arm["skirt_chains"])):
-        for k in range(3):
+    hips = arm.pose.bones["J_Bip_C_Hips"]
+    hip_turn = (hips.matrix @ hips.bone.matrix_local.inverted()).to_3x3()
+    # How far each thigh turned from where it was built, as a share of FULL_CLEAR_AT: the clearance grows with it, so a
+    # small step doesn't snap the skirt from as built to fully cleared.
+    moved = [min(1.0, math.degrees((hip_turn @ (r[1] - r[0])).angle(p[1] - p[0])) / FULL_CLEAR_AT) for p, r in zip(caps, rest_caps)]
+    down = Vector((0, 0, -1))
+    chains = int(arm["skirt_chains"])
+    outs = []
+    for c in range(chains):
+        root = arm.data.bones["J_Sec_Skirt%02d_0" % c].head_local - hips.bone.head_local
+        out = hip_turn @ Vector((root.x, root.y, 0))
+        outs.append(Vector((out.x, out.y, 0)).normalized())  # the chain's own upright plane, out from her middle
+
+    def at(c, angle):
+        return down * math.cos(math.radians(angle)) + outs[c] * math.sin(math.radians(angle))
+
+    def angle_of(c, direction):
+        return math.degrees(math.atan2(direction.dot(outs[c]), direction.dot(down)))
+
+    for k in range(3):  # a level at a time round her, so a lift can spread to the chains either side like cloth
+        lift, rest_angles, now_angles, pick, tests = [0.0] * chains, [], [], [None] * chains, []
+        for c in range(chains):
             pb = arm.pose.bones["J_Sec_Skirt%02d_%d" % (c, k)]
-            for _ in range(8):
-                head, tail = pb.head.copy(), pb.tail.copy()
-                target = None
-                for share in (0.5, 1.0):
-                    at = head.lerp(tail, share)
-                    for a, b, r in caps:
-                        d, side = off_axis(at, a, b), off_axis(head, a, b)
-                        if d.length < r:
-                            away = side if d.dot(side) < 0 else d  # through the leg: back to the side it came from; otherwise straight out
-                            out = at - d + away.normalized() * r
-                            target = head + (out - head) / share
-                            break
-                    if target is not None:
-                        break
-                if target is None:
-                    break
-                point(arm, pb, target - head)
+            head, length = pb.head.copy(), pb.length
+            rest = pb.bone.tail_local - pb.bone.head_local
+            # As far off each thigh as the skirt is at rest, growing to the full clearance as that thigh turns away from
+            # where it was built: poses that leave her legs as built leave the skirt as built.
+            need = []
+            for s_ in SAMPLES:
+                row = []
+                for cap, share in zip(rest_caps, moved):
+                    built = min(SKIRT_CLEAR, gap(pb.bone.head_local + rest * s_, cap))
+                    row.append(built + (SKIRT_CLEAR - built) * share - ROUNDING)
+                need.append(row)
+            rest_angles.append(angle_of(c, (hip_turn @ rest).normalized()))
+            now = (pb.tail - head).normalized()
+            now_angles.append(angle_of(c, now))
+
+            def clear(direction, head=head, length=length, need=need):
+                return all(gap(head + direction * length * s_, cap) >= n for s_, row in zip(SAMPLES, need) for cap, n in zip(caps, row))
+
+            tests.append(clear)
+            if clear(now):
+                continue
+            angle = min((a for a in range(SWING[0], SWING[1] + 1) if clear(at(c, a))), key=lambda a: abs(a - rest_angles[c]), default=None)
+            if angle is None:
+                print("SKIRT chain %d bone %d: no angle clears her thighs; left as it hangs" % (c, k))
+                continue
+            pick[c] = angle
+            lift[c] = angle - rest_angles[c]
+        for c in range(chains):
+            # A neighbour's lift is shared only where it lifts this bone further and still clears her thighs.
+            shared = rest_angles[c] + SPREAD * max(lift[(c - 1) % chains], lift[(c + 1) % chains])
+            angle = pick[c] if pick[c] is not None else now_angles[c]
+            if shared > angle and tests[c](at(c, shared)):
+                angle = shared
+            if pick[c] is not None or angle != now_angles[c]:
+                point(arm, arm.pose.bones["J_Sec_Skirt%02d_%d" % (c, k)], at(c, angle))
 
 
 def apply(arm, name):

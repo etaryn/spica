@@ -34,7 +34,6 @@ const LAYERS = {
   "N00_000_00_FaceEyeline_00_FACE.001": 4,
   "N00_000_00_FaceEyelash_00_FACE.001": 5,
   [BROW]: 6,
-  face_decal: 7,
   // Her symbols lie on her skin; the teary water draws over her eye layers, the weeping water stays under them.
   blush: 7,
   blush_light: 7,

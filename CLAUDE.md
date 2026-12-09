@@ -207,7 +207,9 @@ Ethan asks.
   `OUTFIT` in `build/outfit.py` ("o2" is the code-built fallback). It needs the purchased files in git-ignored
   `assets/references/outfits/simple_parka_set/`. Its licence forbids distributing the modified model: her VRM in it is
   used for videos only, and nothing bought or made from it goes into git.
-  Clothes work wrapped up 2026-12-09 (palest blue, dusty pink drawstrings); her face is next.
+  Clothes work wrapped up 2026-12-09 (palest blue, dusty pink drawstrings). Her face (`docs/orbit/o2-face.md`) is
+  built on `orbit-face` (2026-12-10): 32 recipes on one sculpted mouth, symbols per face, an alive layer in the player
+  (`o2/player/face.js`, `npm test` in `o2/`); Ethan's marks on the F4 sheets and tongue_focus are open.
 - v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
   live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
 - `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids

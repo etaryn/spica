@@ -1,6 +1,6 @@
 # Orbit O2: her face, built the way Kyndred builds faces
 
-Design doc, 2026-12-09. Status: built 2026-12-09 (F1-F6, plan `docs/superpowers/plans/2026-12-09-o2-face.md`); Ethan's marks on the F4 sheets and a replacement for tongue_focus are open.
+Design doc, 2026-12-09. Status: built 2026-12-10 on `orbit-face` (F1-F6; the plan is in git history); Ethan's marks on the F4 sheets and a replacement for tongue_focus are open.
 
 ## Intent
 

@@ -1,6 +1,10 @@
 # Every colour on v2, taken from the character brief's midnight-noir table, as sRGB hex.
 SKIN = "F8E5DC"
 SKIN_SHADE = "EBC6BD"
+# Her painted lip line: a darker brown than VRoid's AvatarSample_D orange, which read faint on her (Ethan's pick, C).
+LIP_LINE = "B45A48"
+LIP_CORNER = "8E3A34"
+LIP_HIGHLIGHT = "FFF8F5"
 OUTLINE = "02051A"
 OUTLINE_SKIN = "3A2A44"
 HAIR = "DCE7FF"

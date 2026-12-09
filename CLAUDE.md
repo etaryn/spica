@@ -203,6 +203,11 @@ Ethan asks.
 - **O2** (`docs/orbit/o2-plan.md`): reels rebuilt on Kyndred's setup, her VRM played in three.js (`o2/`). `sh o2/export/run.sh [views]`
   exports `spica-v2.blend` to `o2/model/` (VRM + baked textures + `look.json` + `pose.json`, git-ignored), checks it and renders
   the player beside Blender to `o2/renders/<view>_vs.png`; one still: `cd o2 && node record.js still <view>` (views in `o2/views.json`). Views `reel`/`reelq` are the reel look (`o2/player/look.js`); polish findings: `docs/orbit/o2-polish.md`.
+- **Her outfit** is the bought Simple Parka Set refitted to her (`build/parka.py`, `docs/orbit/o2-parka.md`), behind
+  `OUTFIT` in `build/outfit.py` ("o2" is the code-built fallback). It needs the purchased files in git-ignored
+  `assets/references/outfits/simple_parka_set/`. Its licence forbids distributing the modified model: her VRM in it is
+  used for videos only, and nothing bought or made from it goes into git.
+  Clothes work wrapped up 2026-12-09 (palest blue, dusty pink drawstrings); her face is next.
 - v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
   live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
 - `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids

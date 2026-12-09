@@ -45,6 +45,15 @@ SKIRT = "E4E8F5"
 SKIRT_SHADE = "C3CBE3"
 PLEAT = "B4BEDE"  # the narrow band along each pleat's fold: a deeper ice blue, so the pleats read as folds, not drawn lines
 PLEAT_SHADE = "9AA5CC"
+# The bought parka and shorts (docs/orbit/o2-parka.md) keep their painted colour maps; these tint them, as her other
+# cloth's shadow and lining tones relate to its lit tone.
+PAINTED_LIT = "FFFFFF"
+PAINTED_SHADE = "A1A8B8"
+PAINTED_LINING = "8088A0"
+PAINTED_LINING_SHADE = "5C6478"
+PARKA = "F2F7FD"  # the white parka tinted to the palest blue
+PARKA_SHADE = "C7D3E4"  # a light, cool shadow, so the folds stay soft on so pale a cloth
+PARKA_CORD = "C98196"  # its drawstrings, dusty pink, so they stand apart from so pale a cloth
 BRIEFS = "232C6E"
 BRIEFS_SHADE = "161D4F"
 STAR = "FFF1A6"

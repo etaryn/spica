@@ -22,7 +22,7 @@ DROP = ("accent_water", "accent_water_back")  # tears: hidden at rest, they come
 # The inside of her sculpted mouth (teeth, tongue), which Blender swaps for an invisible material while a drawn mouth shows.
 # Exported in place, with the sculpted mouth's outline: the player shows them, not the drawn mouth, while her mouth moves.
 MOUTH = "N00_000_00_FaceMouth_00_FACE"
-BIG = {"hoodie": 2048, "top": 2048, "skirt": 2048, "hair_bob": 4096, "hair_ponytail": 2048, "Face": 2048}  # the bob at 4096: its strand detail was judged and approved at this size (2048 is about 0.6 mm a pixel there)
+BIG = {"hoodie": 2048, "top": 2048, "skirt": 2048, "parka": 2048, "denim": 2048, "hair_bob": 4096, "hair_ponytail": 2048, "Face": 2048}  # the bob at 4096: its strand detail was judged and approved at this size (2048 is about 0.6 mm a pixel there)
 SIZE = 1024
 # The hoodie's crease shading reads a per-point "fold" depth that is speckled point to point (blotches, not folds): averaged
 # with its neighbours this many times before baking, the valleys stay and the speckle goes.

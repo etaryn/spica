@@ -27,7 +27,8 @@ unbound = [p for p in PRESETS if not vrm["expressions"]["preset"].get(p, {}).get
 assert not unbound, f"presets with no binds: {unbound}"
 # By node (Blender object) name: mesh data names change when the exporter's modifiers are applied.
 targets = {n["name"]: j["meshes"][n["mesh"]].get("extras", {}).get("targetNames", []) for n in j["nodes"] if "mesh" in n}
-for mesh in ("Body", "top", "belt", "skirt"):
+outfit = ("parka", "denim") if "parka" in targets else ("top", "belt", "skirt")  # the bought parka, or the code-built fallback
+for mesh in ("Body",) + outfit:
     assert "arms_down" in targets.get(mesh, []), f"{mesh} has no arms_down shape key"
 look = json.loads((MODEL / "look.json").read_text())
 files = {v for e in look.values() for k, v in e.items() if k in ("lit", "shade", "lining_lit", "lining_shade")}

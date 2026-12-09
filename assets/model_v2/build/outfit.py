@@ -2,6 +2,7 @@
 # buckle and a hanging strap, a pleated skirt on its own bones, and briefs under it, in place of the hoodie and shorts.
 # Runs on spica-v2-tpose.blend and saves spica-v2-outfit.blend. The top, belt and briefs are shells of her own skin
 # carrying that skin's weights and arms-down shape, so they bend as she does; the skirt hangs from her hips.
+import json
 import sys
 from pathlib import Path
 
@@ -17,7 +18,8 @@ import clothes as cl
 import palette as pal
 import rig
 
-LOWER = "skirt"  # "shorts" keeps her old denim shorts (built by clothes.py) instead of the skirt and briefs
+OUTFIT = "parka"  # the bought Simple Parka Set refitted to her (parka.py); "o2" is the outfit built here, kept as the fallback
+LOWER = "skirt"  # with "o2": "shorts" keeps her old denim shorts (built by clothes.py) instead of the skirt and briefs
 
 # Placement on her T-pose body, in metres (x her left, y back, z up), measured with the outfit probe.
 NECK_Y, NECK_Z, NECK_REACH, NECK_BAND = -0.015, 1.33, 0.047, 0.02  # her neck's middle front to back, its base, the reach of the neck cuts, the band up her neck
@@ -33,6 +35,7 @@ WAISTBAND_W = 0.003  # the briefs' waistband line
 BAND_RAMP = 0.02  # how far from an edge its distance is kept, for drawing bands along it
 EDGE_STEP = 0.0005  # how finely an edge is sampled for that distance: well under a band's width
 ZIP_TAPE = 0.008  # the zip's tape; its teeth are the middle 30%
+SCRAP_MOST = 500  # faces in a patch of skin left between the removed parts, too small to be her neck, hands or legs: a scrap the cover test missed in a crease (her armpit, her waist), shut inside the parka
 HIDE_RINGS = 1  # rings of skin kept under each edge: two let neck skin under the band fold through it as her head turns
 ARM_BONES = ("UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little")
 LEG_BONES = ("UpperLeg", "LowerLeg", "Foot", "Toe")
@@ -291,7 +294,6 @@ def add_bone(arm, name, head, tail, parent):
 def build_skirt(skin, line):
     """The pleated skirt, its 12 chains of bones, its weights (her skin's at the waist, the chains' below) and the
     thigh colliders rig_poses.settle_skirt pushes it off."""
-    import json
 
     pts, t, ang, ph, centre, radius = skirt_points(skin)
     cols = PLEATS * len(PHASES)
@@ -334,6 +336,14 @@ def build_skirt(skin, line):
     fold = (ph[e[:, 0]] > 0.99) | (ph[e[:, 0]] < 0.01)
     sharp = ob.data.attributes.get("sharp_edge") or ob.data.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
     sharp.data.foreach_set("value", fold & (e[:, 0] % cols == e[:, 1] % cols))  # the upright edges along each fold
+    skin.arm["skirt_bones"] = json.dumps([["J_Sec_Skirt%02d_%d" % (c, k) for k in range(3)] for c in range(CHAINS)])
+    skin.arm["skirt_legs"] = measure_legs(skin)
+    return ob, pts, W, down
+
+
+def measure_legs(skin):
+    """Her thighs' size, for keeping a hem off them (rig_poses.settle_skirt): [bone, [radius at even steps from hip to
+    knee]] for each leg, as JSON."""
     legs = []
     for side in "LR":
         bone = skin.arm.data.bones["J_Bip_%s_UpperLeg" % side]
@@ -345,9 +355,7 @@ def build_skirt(skin, line):
         steps = np.linspace(0, 1, LEG_STEPS)
         radii = [float(np.percentile(dist[np.abs(s_ - x) < 0.6 / (LEG_STEPS - 1)], 95)) for x in steps]  # her thigh, tapering to the knee
         legs.append(["J_Bip_%s_UpperLeg" % side, radii])
-    skin.arm["skirt_chains"] = CHAINS
-    skin.arm["skirt_legs"] = json.dumps(legs)
-    return ob, pts, W, down
+    return json.dumps(legs)
 
 
 BUCKLE_X, BUCKLE = 0.039, (0.030, 0.032, 0.003)  # across from her middle (her left), width, height, thickness
@@ -419,13 +427,58 @@ def small_piece(skin, name, parts, rest, W, down, line, own=None):
     return ob
 
 
+def scraps(body, hidden):
+    """The faces of each patch of skin left between the hidden faces that is smaller than SCRAP_MOST."""
+    b = bmesh.new()
+    try:
+        b.from_mesh(body.data)
+        b.faces.ensure_lookup_table()
+        seen, out = set(hidden), []
+        for f0 in b.faces:
+            if f0.index in seen:
+                continue
+            patch, stack = [], [f0]
+            seen.add(f0.index)
+            while stack:
+                f = stack.pop()
+                patch.append(f.index)
+                for g in (g for e in f.edges for g in e.link_faces):
+                    if g.index not in seen:
+                        seen.add(g.index)
+                        stack.append(g)
+            if len(patch) < SCRAP_MOST:
+                out += patch
+        return out
+    finally:
+        b.free()
+
+
+def hide_covered(body, covered, outfit):
+    """Marks the skin under the clothes for removal (drape.py removes it), keeping a ring of it under each edge. Under
+    the parka, small scraps of skin left between the removed parts go too."""
+    seen = bm.grow(~covered, bm.edges_of(body), HIDE_RINGS)
+    body["hidden_faces"] = [f.index for f in body.data.polygons if not any(seen[v] for v in f.vertices)]
+    if outfit == "parka":
+        left = scraps(body, body["hidden_faces"])
+        print("OUTFIT scraps of skin shut inside it:", len(left), "faces")
+        body["hidden_faces"] = sorted(list(body["hidden_faces"]) + left)
+    print("OUTFIT", outfit, "outfit made; skin to remove under it:", len(body["hidden_faces"]), "faces")
+    bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / "spica-v2-outfit.blend"))
+
+
 def main():
     body, arm = bpy.data.objects["Body"], bpy.data.objects["Armature"]
-    gone = ["hoodie", "zip_strip", "zip_slider"] + (["shorts", "shorts_cuff_L", "shorts_cuff_R"] if LOWER == "skirt" else [])
+    shorts = ["shorts", "shorts_cuff_L", "shorts_cuff_R"]
+    gone = ["hoodie", "zip_strip", "zip_slider"] + (shorts if OUTFIT == "parka" or LOWER == "skirt" else [])
     for name in gone:
         bpy.data.objects.remove(bpy.data.objects[name])
     skin = Skin(body, arm)
     line = bpy.data.materials["outline_cloth"]
+    if OUTFIT == "parka":
+        import parka
+
+        hide_covered(body, parka.dress(skin, line), "parka")
+        return
     on_top = lambda p: top_field(p, skin.share(p, ARM_BONES))  # noqa: E731
 
     top_cloth = cl.cloth_material("top", pal.TOP, pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE), ends_cut=band_cut(EDGE_W))
@@ -475,10 +528,7 @@ def main():
     c_pts, c_faces = star(path[-1] - [0, STRAP_T, CHARM_R + 0.003], CHARM_R, CHARM_T)
     small_piece(skin, "strap", [(s_pts, s_faces, 0), (c_pts, c_faces, 1)], under_rest, under_W, under_down, line)
 
-    seen = bm.grow(~covered, bm.edges_of(body), HIDE_RINGS)
-    body["hidden_faces"] = [f.index for f in body.data.polygons if not any(seen[v] for v in f.vertices)]
-    print("OUTFIT", LOWER, "outfit made; skin to remove under it:", len(body["hidden_faces"]), "faces")
-    bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / "spica-v2-outfit.blend"))
+    hide_covered(body, covered, LOWER)
 
 if __name__ == "__main__":
     main()

@@ -82,6 +82,7 @@ SEAM_QUIET = 2  # how many steps either side of a seam have no outline
 FOLD_ROUNDS, FOLD_DEEP = 8, 0.005  # how wide a fold is read, and how deep counts as fully in shadow
 ZIP_TEETH_BAND, ZIP_TEETH_STEP = 0.15, 0.0042  # share of the strip that is teeth (each way from its centre), and their spacing
 CLOTH_SOFT = 0.14  # how gradually knit cloth goes from light to shadow
+DARK_PAINT = (0.07, 0.17)  # a painted map's value (linear) at and below which paint counts fully as dark, and above which not at all
 STRAND_CUT = 1.283  # the hood trim ends at the neck; below this it was only the drawstrings
 HEM_CURL = (0.010, 0.022)  # how far the hem curls in, over what height
 CUFF_FROM, CUFF_FLARE = 0.55, 0.14  # from this far down the sleeve it widens, by this much at the cuff
@@ -570,10 +571,13 @@ def keep_off_body(verts, faces, body, under=None, together=None):
     return verts + change
 
 
-def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03, crease=None, metal=None, ends=None, ends_cut=None):
+def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03, crease=None, metal=None, ends=None, ends_cut=None, image=None, soften=0.0, dark=None):
     """Flat cloth: lit and shadow tones outside, the lining colour inside. With ends, the fade_t attribute fades to
     those colours; with ends_cut too, it switches to them sharply where fade_t crosses ends_cut, so a band drawn from
-    a distance field keeps a clean edge however coarse the mesh."""
+    a distance field keeps a clean edge however coarse the mesh. With image (a painted colour map on the mesh's own
+    UVs), every tone is that map tinted by the colour given, so base "FFFFFF" shows the map as painted. soften lifts
+    the map's painted shading that share of the way to white; dark is one colour for the map's darkest paint (its
+    trims), read from the map as painted, so a pale recolour keeps them apart."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -684,9 +688,45 @@ def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03,
         t.links.new(outside, shadow.inputs["A"])
         shadow.inputs["B"].default_value = linear(crease)
         outside = shadow.outputs["Result"]
-    t.links.new(outside, pick.inputs["A"])
     inner = two_tone(lining, lining_shade)
     inner.node.name = "lining_tone"  # render.py finds it here to try colours
+    if image is not None:
+        painted = new("ShaderNodeTexImage")
+        painted.image = image
+        colour = painted.outputs["Color"]
+        if soften:
+            lift = new("ShaderNodeMix")
+            lift.data_type = "RGBA"
+            lift.inputs["Factor"].default_value = soften
+            lift.inputs["B"].default_value = (1.0, 1.0, 1.0, 1.0)
+            t.links.new(colour, lift.inputs["A"])
+            colour = lift.outputs["Result"]
+        if dark:
+            hsv = new("ShaderNodeSeparateColor")
+            hsv.mode = "HSV"
+            t.links.new(painted.outputs["Color"], hsv.inputs["Color"])
+            is_dark = new("ShaderNodeMapRange")
+            is_dark.clamp = True
+            is_dark.inputs["From Min"].default_value = DARK_PAINT[1]
+            is_dark.inputs["From Max"].default_value = DARK_PAINT[0]
+            t.links.new(hsv.outputs[2], is_dark.inputs["Value"])  # in HSV mode the third output is the value
+            trim = new("ShaderNodeMix")
+            trim.data_type = "RGBA"
+            trim.inputs["B"].default_value = linear(dark)
+            t.links.new(is_dark.outputs[0], trim.inputs["Factor"])
+            t.links.new(colour, trim.inputs["A"])
+            colour = trim.outputs["Result"]
+        tinted = []
+        for tone in (outside, inner):
+            n = new("ShaderNodeMix")
+            n.data_type = "RGBA"
+            n.blend_type = "MULTIPLY"
+            n.inputs["Factor"].default_value = 1.0
+            t.links.new(tone, n.inputs["A"])
+            t.links.new(colour, n.inputs["B"])
+            tinted.append(n.outputs["Result"])
+        outside, inner = tinted
+    t.links.new(outside, pick.inputs["A"])
     t.links.new(inner, pick.inputs["B"])
     t.links.new(pick.outputs["Result"], emit.inputs[0])
     t.links.new(emit.outputs[0], out.inputs[0])

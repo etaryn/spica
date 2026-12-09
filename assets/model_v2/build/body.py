@@ -41,6 +41,13 @@ LEG = [
     (0.72, 0.005, 0.149, -0.106, 0.047),
     (0.80, 0.014, 0.149, -0.103, 0.074),
 ]
+# Her bust: two rounded forms on her chest wall, so a valley runs between them. Each is centred on a bust point about
+# 60% of the way out across her half chest, as a woman's bust points sit against her chest width, and rises in front
+# of the chest with a smooth falloff: a long slope above and a rounder curve below, as a sculpting brush would shape it.
+BUST_AT = (0.068, 1.165)  # each bust point: out from her centre line, and its height
+BUST_RISE = 0.022  # how far each stands out in front of the chest it sits on
+BUST_REACH = (0.060, 0.075, 0.048)  # how far it spreads across, up and down
+BUST_FRONT = (-0.03, -0.07)  # depth (y) where her chest starts to count as front, and where fully
 SHOULDER_IN = 0.016  # how much narrower her shoulders are, each side
 ARM_TILT = float(os.environ.get("SPICA_ARM_TILT", 12.5))  # degrees closer to her body, so her arms hang as her hoodie's sleeves were draped; -62 builds the T-pose
 ARM_SLIM = [(0.0, 0.88), (0.45, 0.80), (0.75, 0.78), (1.0, 0.80)]  # radial scale along the arm
@@ -128,6 +135,22 @@ def arm_axis(side):
     return s, w
 
 
+def shape_bust(P, mask):
+    """Raises her bust forward on the front of her torso, one rounded form round each bust point."""
+    P = P.copy()
+    q = P[mask]
+    rise = np.zeros(len(q))
+    for side in (1, -1):
+        dx = (q[:, 0] - side * BUST_AT[0]) / BUST_REACH[0]
+        dz = (q[:, 2] - BUST_AT[1]) / np.where(q[:, 2] > BUST_AT[1], BUST_REACH[1], BUST_REACH[2])
+        r = np.sqrt(dx * dx + dz * dz)
+        rise = np.maximum(rise, np.clip(1 - r * r, 0, None) ** 2)
+    front = smoothstep(*BUST_FRONT, q[:, 1])  # only the front of her chest
+    q[:, 1] -= BUST_RISE * rise * front
+    P[mask] = q
+    return P
+
+
 def reshape(ob):
     P = bm.get_co(ob)
     L = bm.labels(ob)
@@ -158,6 +181,7 @@ def reshape(ob):
             P[here] = pivot + (line - pivot) * FINGER_LONG + (q - line) * FINGER_SLIM
 
     P = remap_column(P, L == "torso", TORSO, False)
+    P = shape_bust(P, L == "torso")
     P = mirrored(P, L == "leg", LEG)
 
     for side in (1, -1):

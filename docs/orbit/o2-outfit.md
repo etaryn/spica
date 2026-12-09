@@ -23,7 +23,8 @@ Mockups he chose from are in `o2/renders/`:
 Status (2026-12-07): prototype built and reviewed. Ethan's changes are in: the skirt's front lies over her lap when
 she sits, the hem stays at 1.10 of her hips, outlines are lighter, and the pleats show by creased folds and a soft
 ice-blue band instead of navy lines (`DECISIONS.md`). Finishing (Task 7 of the plan) is on hold: Ethan wants paid,
-artist-made outfits for a VRoid body researched first, and this outfit stays as the fallback. Until then
+artist-made outfits for a VRoid body researched first, and this outfit stays as the fallback. Since 2026-12-08 she
+wears the bought parka (`o2-parka.md`); this outfit builds with `OUTFIT = "o2"` in `build/outfit.py`. Until then
 `check_rig`, `check_drape` and `check_spring` still look for the hoodie and fail; `check_outfit` covers the outfit.
 
 ## What she wears

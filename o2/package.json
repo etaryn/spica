@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Spica O2: her VRM played in three.js and recorded in headless Chrome",
   "scripts": {
-    "still": "node record.js still"
+    "still": "node record.js still",
+    "test": "node --test player/*.test.js"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.2",

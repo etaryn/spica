@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, MToonMaterial } from "@pixiv/three-vrm";
+import { createFace, seeded } from "./face.js";
 import { REEL, backdrop, reelMaterials, composer } from "./look.js";
 
 const MODEL = "/model/";
@@ -53,6 +54,7 @@ const reel = view.look === "reel"; // the reel presentation (look.js); other vie
 const look = await (await fetch(MODEL + "look.json")).json();
 const pose = await (await fetch(MODEL + "pose.json")).json();
 const faceData = await (await fetch(MODEL + "face.json")).json();
+const faceConfig = await (await fetch("face.config.json")).json();
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -337,25 +339,52 @@ window.draw = () => {
   renderer.autoClear = true;
 };
 
-// ?expr=name:weight,... sets VRM expressions (presets or custom), for checking her face; without it she rests
-// (face_rest: her eyes 20% closed, her lips together).
-const asked = (params.get("expr") || "face_rest,face_rest_m").split(",").filter(Boolean);
-for (const pair of asked) {
-  const [name, w] = pair.split(":");
-  vrm.expressionManager.setValue(name, w === undefined ? 1 : +w);
-}
-vrm.expressionManager.update();
-
-// Her symbols (blush, tears, paleness) show only with a face that names them; a face's iris brightness dims her iris.
-// Kyndred's player shows symbol meshes per face the same way. ?expr=face_<name>,face_<name>_m asks for one of her faces.
+// Her face. ?expr=name:weight,... sets VRM expressions directly, for checking them. Otherwise the alive layer
+// (face.js) runs it: ?face=<name> (default rest) for a still; window.step(dt) moves her on a frame, window.face(name)
+// and window.speak(on) change what she does. Her symbols (blush, tears, paleness) show with the faces that name them,
+// and a face's iris brightness dims her iris, as Kyndred's player shows symbol meshes per face.
 const SYMBOLS = new Set(Object.values(faceData.faces).flatMap((f) => f.symbols));
-const face = Object.values(faceData.faces).find((f) => asked.some((p) => p.split(":")[0] === f.upper));
-for (const o of meshes) {
-  const ns = names(o);
-  const symbol = ns.find((n) => SYMBOLS.has(n));
-  if (symbol) o.visible = !!face && face.symbols.includes(symbol);
-  if (face && o.material.name.includes("EyeIris") && o.material.color) o.material.color.setScalar(face.iris);
+const DRIVEN = [
+  faceData.blink,
+  ...faceData.vowels,
+  ...Object.values(faceData.faces).flatMap((f) => [f.upper, f.mouth]),
+];
+function showFace(weights) {
+  for (const n of DRIVEN) vrm.expressionManager.setValue(n, weights[n] ?? 0);
+  vrm.expressionManager.update();
+  const on = Object.values(faceData.faces).filter((f) => (weights[f.upper] ?? 0) > 0.5);
+  const symbols = new Set(on.flatMap((f) => f.symbols));
+  const iris = on.at(-1)?.iris ?? 1;
+  for (const o of meshes) {
+    const symbol = names(o).find((n) => SYMBOLS.has(n));
+    if (symbol) o.visible = symbols.has(symbol);
+    if (o.material.name.includes("EyeIris") && o.material.color) o.material.color.setScalar(iris);
+  }
 }
+const alive = createFace({
+  config: faceConfig,
+  faces: faceData.faces,
+  random: seeded(+(params.get("seed") || 1)),
+});
+const asked = (params.get("expr") || "").split(",").filter(Boolean);
+if (asked.length) {
+  showFace(Object.fromEntries(asked.map((p) => [p.split(":")[0], +(p.split(":")[1] ?? 1)])));
+} else {
+  alive.setFace(params.get("face") || "rest");
+  showFace(alive.step(1).weights); // one long step: the face has fully faded in
+}
+window.face = (name) => alive.setFace(name);
+window.speak = (on) => alive.setSpeaking(on);
+window.step = (dt) => {
+  const { weights, gaze } = alive.step(dt);
+  showFace(weights);
+  if (vrm.lookAt) {
+    vrm.lookAt.yaw = gaze.yaw;
+    vrm.lookAt.pitch = gaze.pitch;
+    vrm.lookAt.update(dt);
+  }
+  window.draw();
+};
 
 // Debugging: ?hide=a,b hides every mesh whose material name contains one of those words.
 for (const word of (params.get("hide") || "").split(",").filter(Boolean))

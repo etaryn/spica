@@ -1,0 +1,21 @@
+{
+  "blink": {
+    "intervalRange": [2.2, 5.5],
+    "blinkDuration": 0.15,
+    "doubleBlinkChance": 0.12,
+    "secondBlinkScale": 0.8,
+    "doubleBlinkGap": 0.2
+  },
+  "saccade": {
+    "maxYaw": 8,
+    "maxPitch": 4,
+    "cameraHold": [1.2, 3.2],
+    "glanceHold": [0.35, 0.9],
+    "cameraBias": 0.7,
+    "cameraBiasSpeaking": 0.55,
+    "avertOnUtterance": 0.45,
+    "blinkOnLargeSaccade": 0.25
+  },
+  "emotion": { "blendTime": 0.4, "speakingDuck": 0.35 },
+  "mockMouth": { "syllableRate": 4.2, "pauseChance": 0.16 }
+}

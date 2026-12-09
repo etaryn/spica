@@ -8,8 +8,8 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import expr2_defs
 import face_expr2
+import face_recipes
 
 SKIN_SLOT = 3
 BIN, MARGIN = 0.0015, 0.001  # how finely the lid is read across the eye; how far past the white of her eye it may run (metres)
@@ -42,10 +42,10 @@ def lower_lid(points, rim, side, rect, white):
 rect = list(bpy.data.objects["accent_water"]["water_patch"])
 face = bpy.data.objects["Face"]
 out = {}
-for name, e in expr2_defs.EXPRESSIONS.items():
-    if not e.get("water"):
+for name in face_recipes.RECIPES:
+    if not face_recipes.is_symbol_face(name):  # the faces with water drawn to fit their lids
         continue
-    face_expr2.face_expr.use(name, {name: {**e, "water": False}}, face_expr2.TEX, face_expr2.DRAWN)  # the water is what is being measured for, so it does not exist yet
+    face_expr2.use(name)
     bpy.context.view_layer.update()
     ev = face.evaluated_get(bpy.context.evaluated_depsgraph_get())
     me = ev.to_mesh()
@@ -61,7 +61,8 @@ for name, e in expr2_defs.EXPRESSIONS.items():
     white = sorted({v for p in me.polygons if p.material_index == WHITE_SLOT for v in p.vertices})
     out[name] = {letter: lower_lid(points, rim, side, rect, white) for letter, side in (("L", 1), ("R", -1))}
     ev.to_mesh_clear()
-face_expr2.face_expr.use("neutral")
-Path(face_expr2.TEX).mkdir(parents=True, exist_ok=True)
-(Path(face_expr2.TEX) / "lids.json").write_text(json.dumps({"rect": rect, "lids": out}))
+face_expr2.use("rest")
+TEX = Path(__file__).resolve().parent.parent.parent / "model" / "tex" / "face" / "set2"
+TEX.mkdir(parents=True, exist_ok=True)
+(TEX / "lids.json").write_text(json.dumps({"rect": rect, "lids": out}))
 print("LIDS", sorted(out), "points", {k: len(v["L"]) for k, v in out.items()})

@@ -13,8 +13,9 @@ different way, this list and `DECISIONS.md` win.
 - **Cloth shapes** are three positions from the T-pose: forward, up, overhead. There are no
   shoulder-lift drivers.
 - **Hidden skin under the hoodie is removed for real**, so she cannot be shown without it.
-- **Expressions:** the set of 25 from v1 is built as designed here, and a second set of 32 designed
-  for her (`expr2_defs.py`) is the current one. It adds real eye movement, and tears drawn flat.
+- **Expressions:** the set of 25 from v1 was built as designed here, then a set of 32 designed for her
+  replaced it. Since 2026-12-09 the 32 are upper and mouth recipes on one sculpted mouth
+  (`face_recipes.py`, `docs/orbit/o2-face.md`); the 25, the drawn mouths and the lip shell are gone.
 - **Brows show through her fringe** in every render (`brow_over.py`), which changed her rest look on
   purpose. So did the navy star.
 

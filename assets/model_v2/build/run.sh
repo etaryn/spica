@@ -4,7 +4,7 @@ B="/c/Program Files/Blender Foundation/Blender 5.2/blender.exe"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 R="$ROOT/renders/current"
 mkdir -p "$R"
-WANT="HEIGHT|HEAD|RIG|DRAPE|EXPR|LIDS|DREW|TBODY|TPOSE|FIT|OUTFIT|zip |hair_ponytail tip|Error|Traceback|  File"
+WANT="HEIGHT|HEAD|RIG|DRAPE|EXPR|LIDS|DREW|SYMBOL|TBODY|TPOSE|FIT|OUTFIT|zip |hair_ponytail tip|Error|Traceback|  File"
 
 step() {  # stops at the first failure: a later step would quietly use the last good file
   out=$("$@" 2>&1)
@@ -22,7 +22,8 @@ for stage in "head shoulders" "shoulders clothes" "clothes hair" "hair accents" 
   step "$B" -b "$ROOT/spica-v2-$1.blend" --python-exit-code 1 -P "$ROOT/build/$2.py"
 done
 step "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/expr2_lids.py"
-step python -I "$ROOT/build/expr2_draw.py"
+step python -I "$ROOT/build/symbol_draw.py"
+step "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/face_symbols.py"
 rm -f "$R"/views/*.png "$R/full.png" "$R/legs.png"  # a picture still open in a viewer would block the save
 SPICA_POSE=arms_down "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/render.py" -- "$R/views" toon front,q,side,back,wide,face,foot,hips,legs,torso,torsoq 2>&1 | grep -E "^Error|Traceback"
 python -I "$ROOT/build/sheet.py" "$R/full.png" 2000 4 "$R/views/front.png" "$R/views/q.png" "$R/views/side.png" "$R/views/back.png"

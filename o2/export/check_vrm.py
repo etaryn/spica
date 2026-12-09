@@ -1,5 +1,5 @@
 # Checks an O2 export: every VRM 1.0 required bone, every preset the player uses bound to her face, the arms-down
-# shape keys present, and every texture look.json names on disk.  python o2/export/check_vrm.py [model dir]
+# shape keys present, every texture look.json names on disk, and her faces (face.json) as custom expressions.  python o2/export/check_vrm.py [model dir]
 import json
 import struct
 import sys
@@ -8,7 +8,7 @@ from pathlib import Path
 MODEL = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "model")
 REQUIRED = """hips spine chest head neck leftUpperArm leftLowerArm leftHand rightUpperArm rightLowerArm rightHand
 leftUpperLeg leftLowerLeg leftFoot rightUpperLeg rightLowerLeg rightFoot leftEye rightEye""".split()  # chest, neck, eyes: required by the player
-PRESETS = "aa ih ou ee oh blink blinkLeft blinkRight happy angry sad relaxed surprised".split()
+PRESETS = "aa ih ou ee oh blink blinkLeft blinkRight lookLeft lookRight lookUp lookDown happy angry sad relaxed surprised".split()
 
 
 def gltf(path):
@@ -39,4 +39,22 @@ nodes = {i: n["name"] for i, n in enumerate(j["nodes"])}
 human_nodes = {nodes[b["node"]] for b in bones.values()}
 stray = [b for b in pose["bones"] if b not in human_nodes]
 assert not stray, f"arms-down turns on bones outside the humanoid: {stray}"
-print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(files)} textures, {len(pose['bones'])} posed bones")
+faces = json.loads((MODEL / "face.json").read_text())["faces"]
+custom = vrm["expressions"].get("custom", {})
+for name in faces:
+    assert faces[name]["upper"] in custom and faces[name]["mouth"] in custom, name
+    for half in (custom[faces[name]["upper"]], custom[faces[name]["mouth"]]):
+        assert all(0 <= b["weight"] <= 1 for b in half.get("morphTargetBinds", [])), (name, "weights must be 0-1")
+assert faces["fond"]["closure"] == 0.9 and faces["observing"]["closure"] == 0.2
+look_at = vrm["lookAt"]
+assert look_at["type"] == "expression", "her eye bones sit on the iris: darts must turn her eyes through her Gaze keys"
+for side in ("rangeMapHorizontalInner", "rangeMapHorizontalOuter", "rangeMapVerticalDown", "rangeMapVerticalUp"):
+    assert look_at[side] == {"inputMaxValue": 20, "outputScale": 1}, (side, look_at[side])
+for name, key in (("lookLeft", "Gaze_L"), ("lookRight", "Gaze_R"), ("lookUp", "Gaze_Up"), ("lookDown", "Gaze_Down")):
+    keys = [b["weight"] for b in vrm["expressions"]["preset"][name]["morphTargetBinds"]]
+    assert keys and all(w == 1 for w in keys), (name, "binds", key)
+node_names = set(nodes.values())
+absent = sorted({s for f in faces.values() for s in f["symbols"]} - node_names)
+assert not absent, f"symbols with no mesh in the VRM: {absent}"
+assert not {"accent_face_mouth", "mouth_outline"} & node_names, "the drawn mouth and the lip shell are retired"
+print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(faces)} faces, {len(files)} textures, {len(pose['bones'])} posed bones")

@@ -1,12 +1,44 @@
-# Switches her face to one of the second set of expressions, in any session with the built model.
+# Switches her face to one of her 32 faces (or "rest"), in any session with the built model: every key is zeroed,
+# the recipe's upper and mouth halves are set on her face and on what carries its keys, her sculpted mouth shows,
+# and only the face's own symbols show.
 #     import face_expr2; face_expr2.use("smirk")
-import expr2_defs
-import face_expr
+import bpy
 
-NAMES = list(expr2_defs.EXPRESSIONS)
-TEX = face_expr.TEX / "set2"
-DRAWN = {n for n, e in expr2_defs.EXPRESSIONS.items() if e.get("mouth", True) is False}
+import face_parts
+import face_recipes
+
+NAMES = list(face_recipes.RECIPES)
+MOUTH = "N00_000_00_FaceMouth_00_FACE"
+FOLLOWERS = ("face_outline", "accent_tattoo")  # meshes that carry her face's keys
+IRIS_SLOT = 1
+WATER_SOURCES = ("accent_water", "accent_water_back")  # the patches the tear symbols are copied from
+
+
+def set_iris(value):
+    nodes = bpy.data.objects["Face"].data.materials[IRIS_SLOT].node_tree.nodes
+    colour = next(s for s in nodes["iris_dim"].inputs if s.identifier == "B_Color")
+    colour.default_value = (value, value, value, 1)
+
+
+def set_keys(ob, want):
+    for k in ob.data.shape_keys.key_blocks[1:]:
+        k.value = want.get(k.name, 0) / 100
 
 
 def use(name):
-    face_expr.use(name, expr2_defs.EXPRESSIONS, TEX, DRAWN)
+    r = face_recipes.recipe(name)
+    want = {**r["upper"], **r["mouth"]}
+    face = bpy.data.objects["Face"]
+    set_keys(face, want)
+    for follower in FOLLOWERS + tuple(face_parts.SYMBOLS):
+        ob = bpy.data.objects.get(follower)
+        if ob is not None and ob.data.shape_keys:
+            set_keys(ob, want)
+    face.material_slots[0].material = bpy.data.materials[MOUTH]
+    for source in WATER_SOURCES:
+        bpy.data.objects[source].hide_render = True
+    for symbol in face_parts.SYMBOLS:
+        ob = bpy.data.objects.get(symbol)  # missing only while the build has not made them yet
+        if ob is not None:
+            ob.hide_render = symbol not in r.get("symbols", [])
+    set_iris(r.get("iris", 1.0))

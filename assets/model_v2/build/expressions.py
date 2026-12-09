@@ -1,9 +1,8 @@
-# Gives v2 v1's expressions: all its shape keys, its finished mouth and the outline that follows it. Runs on spica-v2-drape.blend, saves spica-v2.blend.
+# Gives v2 v1's expressions: all its shape keys and its finished mouth, her painted skin and eyes, and the water patch her tears are drawn on. Runs on spica-v2-drape.blend, saves spica-v2.blend.
 # The two faces match point for point, so each key is v1's offset, resized to her head.
 import sys
 from pathlib import Path
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -12,11 +11,12 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import base_mesh as bm
-import face_expr
+import face_expr2
+import eye_paint
+import skin_paint
 import rig
 import v1_face as vf
 
-MOUTH_LINE = 0.0013  # the thin line of a closed mouth, as v1
 GAZE_DEGREES, HIGHLIGHT_GROWTH = 20, 0.5  # how far a gaze key at 100 turns her eyes; how much bigger the highlight is at 100
 EYE_DEPTH = 0.025  # how far behind the iris her eye turns from: the sample's eye bones sit on the iris itself
 SIDES = (1, -1)
@@ -195,63 +195,11 @@ def add_water(face, arm):
 
 def bring_materials():
     with bpy.data.libraries.load(str(vf.V1_FILE), link=False) as (_, wanted):
-        wanted.materials = [face_expr.MOUTH, "mouth_outline", "clear"]
+        wanted.materials = [face_expr2.MOUTH]
     for m in wanted.materials:
         m.use_fake_user = True
     bpy.data.materials["face_hidden"].use_fake_user = True
-    return wanted.materials
-
-
-def is_tooth(face, uv):
-    """The teeth sample the white block of the mouth picture; they carry no outline."""
-    u = sum(l[uv].uv.x for l in face.loops) / len(face.loops)
-    v = sum(l[uv].uv.y for l in face.loops) / len(face.loops)
-    return u < 0.22 and v > 0.5
-
-
-def mouth_outline(face, line, clear):
-    hull = face.copy()
-    hull.data = face.data.copy()
-    hull.name = hull.data.name = "mouth_outline"
-    face.users_collection[0].objects.link(hull)
-    b = bmesh.new()
-    try:
-        b.from_mesh(hull.data)
-        uv = b.loops.layers.uv.active
-        bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index != 0 or is_tooth(f, uv)], context="FACES")
-        for v in [v for v in b.verts if not v.link_faces]:
-            b.verts.remove(v)
-        for f in b.faces:
-            f.material_index = 0
-        b.to_mesh(hull.data)
-    finally:
-        b.free()
-    hull.data.materials.clear()
-    hull.data.materials.append(clear)
-    hull.data.materials.append(line)
-    mod = hull.modifiers.new("outline", "SOLIDIFY")
-    mod.thickness, mod.offset, mod.use_flip_normals, mod.material_offset = MOUTH_LINE, 1.0, True, 1
-
-
-def add_overlay():
-    """One picture laid over her skin by UV, for the tears, the shadow and the eyebags."""
-    t = bpy.data.materials["face_skin"].node_tree
-    emit = next(n for n in t.nodes if n.type == "EMISSION")
-    link = next(l for l in t.links if l.to_node == emit and l.to_socket.name == "Color")
-    before = link.from_socket
-    t.links.remove(link)
-    tex = t.nodes.new("ShaderNodeTexImage")
-    tex.name, tex.extension = "overlay_tex", "CLIP"
-    k = t.nodes.new("ShaderNodeMath")
-    k.name, k.operation = "overlay_k", "MULTIPLY"
-    k.inputs[1].default_value = 0.0
-    mix = t.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    t.links.new(tex.outputs["Alpha"], k.inputs[0])
-    t.links.new(k.outputs["Value"], mix.inputs["Factor"])
-    t.links.new(before, mix.inputs["A"])
-    t.links.new(tex.outputs["Color"], mix.inputs["B"])
-    t.links.new(mix.outputs["Result"], emit.inputs["Color"])
+    return wanted.materials[0]
 
 
 def main():
@@ -266,12 +214,12 @@ def main():
     bpy.data.objects.remove(v1)
     if armature is not None:
         bpy.data.objects.remove(armature)
-    mouth, line, clear = bring_materials()
-    assert mouth.name == face_expr.MOUTH, "a material of that name was already in the file: " + mouth.name
-    mouth_outline(face, line, clear)
-    add_overlay()
+    mouth = bring_materials()
+    assert mouth.name == face_expr2.MOUTH, "a material of that name was already in the file: " + mouth.name
+    skin_paint.paint(face)
+    eye_paint.paint()
     add_water(face, bpy.data.objects["Armature"])
-    face_expr.use("neutral")
+    face_expr2.use("rest")
     print("EXPR keys", len(face.data.shape_keys.key_blocks))
     bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / "spica-v2.blend"))
 

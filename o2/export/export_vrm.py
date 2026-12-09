@@ -14,27 +14,70 @@ OUT = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
 (OUT / "tex").mkdir(parents=True, exist_ok=True)
 BUILD = Path(bpy.data.filepath).parent / "build"
 sys.path.insert(0, str(BUILD))
+import face_parts  # noqa: E402
+import face_recipes  # noqa: E402
 import rig_poses  # noqa: E402
 
 ARM = bpy.data.objects["Armature"]
-FACE_MESHES = ("Face", "face_outline", "mouth_outline", "accent_tattoo")  # the face's keys are copied onto these (face_expr.FOLLOWERS)
-DROP = ("accent_water", "accent_water_back")  # tears: hidden at rest, they come back with the expressions
-# The inside of her sculpted mouth (teeth, tongue), which Blender swaps for an invisible material while a drawn mouth shows.
-# Exported in place, with the sculpted mouth's outline: the player shows them, not the drawn mouth, while her mouth moves.
-MOUTH = "N00_000_00_FaceMouth_00_FACE"
+SYMBOLS = sorted(face_parts.SYMBOLS)  # blush, tears and paleness: meshes the player shows per face (face.json)
+# Meshes that carry her face's keys (face_expr2.FOLLOWERS and the skin symbols, which are copies of her face).
+FACE_MESHES = ("Face", "face_outline", "accent_tattoo") + tuple(s for s in SYMBOLS if bpy.data.objects[s].data.shape_keys)
+DROP = ("accent_water", "accent_water_back")  # the patches the tear symbols are copied from
+MOUTH = "N00_000_00_FaceMouth_00_FACE"  # the inside of her sculpted mouth (teeth, tongue): every face uses it
 BIG = {"hoodie": 2048, "top": 2048, "skirt": 2048, "parka": 2048, "denim": 2048, "hair_bob": 4096, "hair_ponytail": 2048, "Face": 2048}  # the bob at 4096: its strand detail was judged and approved at this size (2048 is about 0.6 mm a pixel there)
 SIZE = 1024
 # The hoodie's crease shading reads a per-point "fold" depth that is speckled point to point (blotches, not folds): averaged
 # with its neighbours this many times before baking, the valleys stay and the speckle goes.
 FOLD_SMOOTH = 40
 
-# The VRM presets, from her VRoid face keys. look_* stay out: the player turns her eyes itself.
+# The VRM presets as key -> percent: vowels and blinks from her VRoid face keys, the five emotions from her recipes.
+# look_* turn her eyes through her own Gaze keys (20 degrees at 100): her eye bones sit on the iris, so a bone turn
+# would barely move it.
+GAZE_DEGREES = 20
 PRESETS = {
-    "aa": {"Fcl_MTH_A": 1}, "ih": {"Fcl_MTH_I": 1}, "ou": {"Fcl_MTH_U": 1}, "ee": {"Fcl_MTH_E": 1}, "oh": {"Fcl_MTH_O": 1},
-    "blink": {"Fcl_EYE_Close": 1}, "blink_left": {"Fcl_EYE_Close_L": 1}, "blink_right": {"Fcl_EYE_Close_R": 1},
-    "happy": {"Fcl_ALL_Joy": 1}, "angry": {"Fcl_ALL_Angry": 1}, "sad": {"Fcl_ALL_Sorrow": 1},
-    "relaxed": {"Fcl_ALL_Fun": 1}, "surprised": {"Fcl_ALL_Surprised": 1},
+    "lookLeft": {"Gaze_L": 100}, "lookRight": {"Gaze_R": 100}, "lookUp": {"Gaze_Up": 100}, "lookDown": {"Gaze_Down": 100},
+    "aa": {"Fcl_MTH_A": 100}, "ih": {"Fcl_MTH_I": 100}, "ou": {"Fcl_MTH_U": 100}, "ee": {"Fcl_MTH_E": 100}, "oh": {"Fcl_MTH_O": 100},
+    "blink": {"Fcl_EYE_Close": 100}, "blink_left": {"Fcl_EYE_Close_L": 100}, "blink_right": {"Fcl_EYE_Close_R": 100},
+    **{name: {**r["upper"], **r["mouth"]} for name, r in face_recipes.PRESETS.items()},
 }
+VOWELS = ["aa", "ih", "ou", "ee", "oh"]
+
+
+def scaled_key(key, percent):
+    """A VRM bind weighs a key 0-1, so a key a face uses beyond that is baked at its strength: basis + (key - basis) x percent."""
+    name = f"{key}@{percent}"
+    for mesh in FACE_MESHES:
+        blocks = bpy.data.objects[mesh].data.shape_keys.key_blocks
+        if key not in blocks or name in blocks:
+            continue
+        n = len(blocks[0].data) * 3
+        basis, shape = np.empty(n, np.float32), np.empty(n, np.float32)
+        blocks[0].data.foreach_get("co", basis)
+        blocks[key].data.foreach_get("co", shape)
+        new = bpy.data.objects[mesh].shape_key_add(name=name, from_mix=False)
+        new.data.foreach_set("co", basis + (shape - basis) * percent / 100)
+    return name
+
+
+def binds(keys):
+    """(key, weight) pairs for a face's keys, every weight within 0-1."""
+    out = []
+    for key, percent in keys.items():
+        if percent:
+            out.append((key, percent / 100) if 0 < percent <= 100 else (scaled_key(key, percent), 1.0))
+    return out
+
+
+def bind(expr, keys):
+    expr.morph_target_binds.clear()
+    for key, weight in keys:
+        for mesh in FACE_MESHES:
+            if key in bpy.data.objects[mesh].data.shape_keys.key_blocks:
+                b = expr.morph_target_binds.add()
+                b.node.mesh_object_name = mesh
+                b.index = key
+                b.weight = weight
+    expr.is_binary = False
 
 
 def nodes_of(mat, kind):
@@ -341,12 +384,19 @@ def bake_alpha(ob, mat, size):
 
 
 def with_alpha(img, alpha):
-    """Writes a baked opacity picture into img's alpha channel and saves it."""
+    """Writes a baked opacity picture into img's alpha channel and saves it. The emission bake of a see-through
+    material comes out premultiplied (its colour times its opacity), which darkens every soft edge once the player
+    blends it again, so the colour is divided back out, in linear light."""
     px = np.empty(len(img.pixels), np.float32)
     img.pixels.foreach_get(px)
     a = np.empty(len(alpha.pixels), np.float32)
     alpha.pixels.foreach_get(a)
-    px[3::4] = a[0::4]
+    op = a[0::4]
+    rgb = px.reshape(-1, 4)[:, :3]
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    lin = np.where(op[:, None] > 1 / 255, np.clip(lin / np.maximum(op[:, None], 1e-6), 0, 1), lin)
+    px.reshape(-1, 4)[:, :3] = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+    px[3::4] = op
     img.pixels.foreach_set(px)
     img.save()
 
@@ -420,19 +470,26 @@ for pb in ARM.pose.bones:
         moves[pb.name] = [d.x, d.z, -d.y]
 morphs = {}
 for ob in bpy.data.objects:
-    if ob.type == "MESH" and ob.data.shape_keys:
+    if ob.type == "MESH" and ob.data.shape_keys and ob.name not in FACE_MESHES:  # her face rests through face_rest
         on = {k.name: round(k.value, 4) for k in ob.data.shape_keys.key_blocks[1:] if abs(k.value) > 1e-4}
         if on:
             morphs[ob.name] = on
 rig_poses.reset(ARM)
 bpy.context.view_layer.update()
 
+# Her faces' keys beyond 0-1 are baked now, before the modifiers are applied, so they go through with the rest.
+FACES = {"rest": face_recipes.REST, **face_recipes.RECIPES}
+FACE_BINDS = {name: (binds(r["upper"]), binds(r["mouth"])) for name, r in FACES.items()}
+PRESET_BINDS = {name: binds(keys) for name, keys in PRESETS.items()}
+
 # 2. Her look: bake every procedural toon material into lit, shadow and (where it has one) lining colours.
 for name in DROP:
     bpy.data.objects.remove(bpy.data.objects[name])
 bpy.data.objects["Face"].material_slots[0].material = bpy.data.materials[MOUTH]
-bpy.data.objects["mouth_outline"].hide_render = bpy.data.objects["mouth_outline"].hide_viewport = False
-bpy.data.objects["mouth_outline"].hide_set(False)
+for name in SYMBOLS:  # hidden in Blender between faces; the player hides them at rest
+    ob = bpy.data.objects[name]
+    ob.hide_render = ob.hide_viewport = False
+    ob.hide_set(False)
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 1
@@ -504,18 +561,25 @@ bpy.context.view_layer.objects.active = ARM
 bpy.ops.vrm.assign_vrm1_humanoid_human_bones_automatically(armature_object_name=ARM.name)
 ext.vrm1.humanoid.pose = "restPositionPose"  # her rest is already the T-pose; the default re-poses her and shifts every arm turn in pose.json
 preset = ext.vrm1.expressions.preset
-for name, keys in PRESETS.items():
-    expr = getattr(preset, name)
-    expr.morph_target_binds.clear()
-    for key, weight in keys.items():
-        for mesh in FACE_MESHES:
-            ob = bpy.data.objects[mesh]
-            if key in ob.data.shape_keys.key_blocks:
-                b = expr.morph_target_binds.add()
-                b.node.mesh_object_name = mesh
-                b.index = key
-                b.weight = weight
-    expr.is_binary = False
+for name, keys in PRESET_BINDS.items():
+    bind(getattr(preset, {"lookLeft": "look_left", "lookRight": "look_right", "lookUp": "look_up", "lookDown": "look_down"}.get(name, name)), keys)
+look_at = ext.vrm1.look_at
+look_at.type = "expression"
+for side in ("range_map_horizontal_inner", "range_map_horizontal_outer", "range_map_vertical_down", "range_map_vertical_up"):
+    getattr(look_at, side).input_max_value, getattr(look_at, side).output_scale = GAZE_DEGREES, 1.0
+# Each face as two custom expressions, as Kyndred registers them (kyn_<e>, kyn_<e>_m): face_<name> (upper half) and
+# face_<name>_m (mouth), so a talking face can duck its mouth alone; the prefix keeps "angry" off the preset of that name. Symbols and iris brightness ride in face.json: the player swaps every material.
+custom = ext.vrm1.expressions.custom
+custom.clear()
+face_json = {}
+for name, (upper, mouth) in FACE_BINDS.items():
+    for half, keys in (("face_" + name, upper), ("face_" + name + "_m", mouth)):
+        expr = custom.add()
+        expr.custom_name = half
+        bind(expr, keys)
+    r = FACES[name]
+    face_json[name] = {"upper": "face_" + name, "mouth": "face_" + name + "_m", "closure": face_recipes.closure(name),
+                       "symbol": face_recipes.is_symbol_face(name), "symbols": r.get("symbols", []), "iris": r.get("iris", 1.0)}
 meta = ext.vrm1.meta
 meta.vrm_name = "Spica"
 meta.version = "o2-stage0"
@@ -532,6 +596,7 @@ for o in bpy.context.view_layer.objects:
 result = bpy.ops.export_scene.vrm(filepath=str(OUT / "spica.vrm"))
 print("export", result)
 
+(OUT / "face.json").write_text(json.dumps({"faces": face_json, "blink": "blink", "vowels": VOWELS}, indent=1), newline="\n")
 (OUT / "look.json").write_text(json.dumps(look, indent=1), newline="\n")
 (OUT / "pose.json").write_text(json.dumps({"arms_down": {"bones": bones, "moves": moves, "morphs": morphs}}, indent=1), newline="\n")
 print("wrote", OUT)

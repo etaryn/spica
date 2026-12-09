@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, MToonMaterial } from "@pixiv/three-vrm";
+import { createFace, seeded } from "./face.js";
 import { REEL, backdrop, reelMaterials, composer } from "./look.js";
 
 const MODEL = "/model/";
@@ -18,9 +19,12 @@ const BROW_STRENGTH = 0.82;
 const SEE_THROUGH = [
   "hair_bob",
   "face_outline",
-  "mouth_outline",
-  "accent_face_mouth",
   "accent_tattoo",
+  "blush",
+  "blush_light",
+  "flush",
+  "pale",
+  "tears_cry",
 ];
 // Her eye and face layers are transparent and all sit at her head: draw them in this order.
 const LAYERS = {
@@ -30,7 +34,13 @@ const LAYERS = {
   "N00_000_00_FaceEyeline_00_FACE.001": 4,
   "N00_000_00_FaceEyelash_00_FACE.001": 5,
   [BROW]: 6,
-  face_decal: 7,
+  // Her symbols lie on her skin; the teary water draws over her eye layers, the weeping water stays under them.
+  blush: 7,
+  blush_light: 7,
+  flush: 7,
+  pale: 7,
+  tears_cry: 7,
+  tears_teary: 7,
   tattoo: 8,
   tattoo_rim: 9,
 };
@@ -42,6 +52,8 @@ const view = views[params.get("view") || "chest"];
 const reel = view.look === "reel"; // the reel presentation (look.js); other views match her Blender review render
 const look = await (await fetch(MODEL + "look.json")).json();
 const pose = await (await fetch(MODEL + "pose.json")).json();
+const faceData = await (await fetch(MODEL + "face.json")).json();
+const faceConfig = await (await fetch("face.config.json")).json();
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -161,6 +173,13 @@ function material(old) {
   else m.color.setRGB(...entry.colour);
   m.transparent = entry.blend;
   m.depthWrite = !entry.blend;
+  if (old.name.includes("FaceMouth")) {
+    // Her mouth's inside, teeth and tongue are one mesh: blended, they draw in no set order and her teeth vanish behind
+    // the back of her mouth. Cut out at its edge and depth-sorted, each part covers what is behind it.
+    m.transparent = false;
+    m.depthWrite = true;
+    m.alphaTest = 0.5;
+  }
   m.side = entry.double_sided ? THREE.DoubleSide : THREE.FrontSide;
   if (entry.alpha !== undefined) m.opacity = entry.alpha;
   if (old.name.startsWith("outline_")) {
@@ -248,11 +267,7 @@ for (const [bone, d] of posed ? Object.entries(pose.arms_down.moves || {}) : [])
   raw.position.add(new THREE.Vector3(...d).applyQuaternion(q));
 }
 vrm.scene.updateMatrixWorld(true);
-setMorphs(
-  posed
-    ? pose.arms_down.morphs
-    : { Face: pose.arms_down.morphs.Face, face_outline: pose.arms_down.morphs.face_outline },
-);
+if (posed) setMorphs(pose.arms_down.morphs);
 
 // Her brows over her fringe, as brow_over.py does: a mask pass of only the brows, unhidden by anything in SEE_THROUGH, laid over the picture.
 const maskTarget = new THREE.WebGLRenderTarget(view.w, view.h);
@@ -323,32 +338,51 @@ window.draw = () => {
   renderer.autoClear = true;
 };
 
-// ?expr=name:weight,... sets VRM expressions (presets or custom), for checking her face. The manager sets every morph
-// an expression binds, replacing her resting keys as face_expr.use does in Blender (her eyes rest 20% closed, a key
-// the blink binds), so it runs only when an expression is asked for.
+// Her face. ?expr=name:weight,... sets VRM expressions directly, for checking them. Otherwise the alive layer
+// (face.js) runs it: ?face=<name> (default rest) for a still; window.step(dt) moves her on a frame, window.face(name)
+// and window.speak(on) change what she does. Her symbols (blush, tears, paleness) show with the faces that name them,
+// and a face's iris brightness dims her iris, as Kyndred's player shows symbol meshes per face.
+const SYMBOLS = new Set(Object.values(faceData.faces).flatMap((f) => f.symbols));
+const DRIVEN = [
+  faceData.blink,
+  ...faceData.vowels,
+  ...Object.values(faceData.faces).flatMap((f) => [f.upper, f.mouth]),
+];
+function showFace(weights) {
+  for (const n of DRIVEN) vrm.expressionManager.setValue(n, weights[n] ?? 0);
+  vrm.expressionManager.update();
+  const on = Object.values(faceData.faces).filter((f) => (weights[f.upper] ?? 0) > 0.5);
+  const symbols = new Set(on.flatMap((f) => f.symbols));
+  const iris = on.at(-1)?.iris ?? 1;
+  for (const o of meshes) {
+    const symbol = names(o).find((n) => SYMBOLS.has(n));
+    if (symbol) o.visible = symbols.has(symbol);
+    if (o.material.name.includes("EyeIris") && o.material.color) o.material.color.setScalar(iris);
+  }
+}
+const alive = createFace({
+  config: faceConfig,
+  faces: faceData.faces,
+  random: seeded(+(params.get("seed") || 1)),
+});
 const asked = (params.get("expr") || "").split(",").filter(Boolean);
 if (asked.length) {
-  for (const pair of asked) {
-    const [name, w] = pair.split(":");
-    vrm.expressionManager.setValue(name, w === undefined ? 1 : +w);
-  }
-  vrm.expressionManager.update();
+  showFace(Object.fromEntries(asked.map((p) => [p.split(":")[0], +(p.split(":")[1] ?? 1)])));
+} else {
+  alive.setFace(params.get("face") || "rest");
+  showFace(alive.step(1).weights); // one long step: the face has fully faded in
 }
-
-// Her two mouths, as face_expr.use swaps them: the drawn line at rest, the sculpted mouth (its inside and its outline)
-// while any expression that opens the mouth is on. angry and relaxed keep it closed, which the sculpted mouth draws as
-// nothing at all: they keep the drawn line.
-const MESH_MOUTH = ["aa", "ih", "ou", "ee", "oh", "happy", "sad", "surprised"];
-function showMouth() {
-  const moving = MESH_MOUTH.some((n) => (vrm.expressionManager.getValue(n) ?? 0) > 0.02);
-  for (const o of meshes) {
-    const ns = names(o);
-    if (ns.includes("accent_face_mouth")) o.visible = !moving;
-    else if (ns.includes("mouth_outline") || o.material.name.includes("FaceMouth"))
-      o.visible = moving;
-  }
-}
-showMouth();
+window.face = (name) => alive.setFace(name);
+window.speak = (on) => alive.setSpeaking(on);
+window.step = (dt) => {
+  const { weights, gaze } = alive.step(dt);
+  // her lookAt is expression-driven (lookLeft... on her Gaze keys); it sets them before showFace applies every expression
+  vrm.lookAt.yaw = gaze.yaw;
+  vrm.lookAt.pitch = gaze.pitch;
+  vrm.lookAt.update(dt);
+  showFace(weights);
+  window.draw();
+};
 
 // Debugging: ?hide=a,b hides every mesh whose material name contains one of those words.
 for (const word of (params.get("hide") || "").split(",").filter(Boolean))

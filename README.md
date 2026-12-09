@@ -27,8 +27,8 @@ Check it: `blender -b assets/model/spica-v1.blend -P assets/model/build/check_mo
 Source models and outputs (`assets/model/{base,renders}`, `assets/model_v2/{base,renders}`, `assets/references`, `*.blend`, `*.vrm`) are git-ignored.
 
 Her current model is v2 (`docs/orbit/o1-v2-spec.md`, rig in `docs/orbit/o1-v2-rig-spec.md`, choices in `DECISIONS.md`): `sh assets/model_v2/build/run.sh` builds it from nothing, using its `base/` folder, v1's `spica-v1.blend` and v1's `tex/face` pictures, and renders her to `assets/model_v2/renders/current/`. `sh assets/model_v2/build/run_rig_check.sh` runs every check (`build/checks/`) and renders her poses.
-Renders live in `assets/model_v2/renders/`: `current/` (her), `expressions/` (the 32), `expressions_original/` (the 25), `rig/` (poses and swing), `references/`, `clips/`, `sprites/`, `reel/` and `reels/`.
-In any Blender session on `assets/model_v2/spica-v2.blend`: `face_expr2.use("smirk")` switches her face (32 expressions, `expr2_defs.py`), and `rig_poses.apply(arm, "arms_down")` stands her in her resting pose. Render all 32 with `expr_review.py -- <folder> set2`.
+Renders live in `assets/model_v2/renders/`: `current/` (her), `expressions/` (the 32), `rig/` (poses and swing), `references/`, `clips/`, `sprites/`, `reel/` and `reels/`.
+In any Blender session on `assets/model_v2/spica-v2.blend`: `face_expr2.use("smirk")` switches her face (32 faces, each an upper and a mouth recipe in `face_recipes.py`), and `rig_poses.apply(arm, "arms_down")` stands her in her resting pose. Render faces with `blender -b assets/model_v2/spica-v2.blend -P assets/model_v2/build/checks/face_sheet.py -- <folder> faces=smirk,fond`.
 
 The backend renders her reels with `assets/model_v2/build/reel.py` on `assets/model_v2/spica-v2-clips.blend` and reads the clip manifest `assets/model_v2/clips.json` (`posts.reel` in `config/default.json`).
 

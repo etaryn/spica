@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 
 FRINGE = "hair_bob"
-SEE_THROUGH = (FRINGE, "face_outline", "mouth_outline", "accent_face_mouth", "accent_water", "accent_water_back", "accent_tattoo")  # none of these is solid in front of a brow: the fringe by design, the rest are shells and pictures lying on her skin
+SEE_THROUGH = (FRINGE, "face_outline", "accent_water", "accent_water_back", "accent_tattoo", "blush", "blush_light", "flush", "pale", "tears_cry")  # none of these is solid in front of a brow: the fringe by design, the rest are shells and pictures lying on her skin
 FACE = "Face"
 BROW_SLOT = 5
 STRENGTH = 0.82  # how solid the brow looks where it crosses the hair

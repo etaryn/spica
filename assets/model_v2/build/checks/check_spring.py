@@ -48,7 +48,7 @@ assert max((a - b).length for a, b in zip(first, second)) < 1e-5, "two bakes dif
 
 
 def in_her_torso(p):
-    """By her measured outline, because the skin under the hoodie has been removed. Above the table it is her head, which the hair sits on."""
+    """By her measured outline, because the skin under her clothes has been removed. Above the table it is her head, which the hair sits on."""
     if not torso[0, 0] <= p.z <= torso[-1, 0]:
         return False
     half, front, back = (np.interp(p.z, torso[:, 0], torso[:, c]) for c in (1, 2, 3))

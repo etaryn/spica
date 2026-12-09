@@ -24,8 +24,8 @@ Status (2026-12-07): prototype built and reviewed. Ethan's changes are in: the s
 she sits, the hem stays at 1.10 of her hips, outlines are lighter, and the pleats show by creased folds and a soft
 ice-blue band instead of navy lines (`DECISIONS.md`). Finishing (Task 7 of the plan) is on hold: Ethan wants paid,
 artist-made outfits for a VRoid body researched first, and this outfit stays as the fallback. Since 2026-12-08 she
-wears the bought parka (`o2-parka.md`); this outfit builds with `OUTFIT = "o2"` in `build/outfit.py`. Until then
-`check_rig`, `check_drape` and `check_spring` still look for the hoodie and fail; `check_outfit` covers the outfit.
+wears the bought parka (`o2-parka.md`); this outfit builds with `OUTFIT = "o2"` in `build/outfit.py`. `check_rig`,
+`check_drape` and `check_spring` measure whichever outfit is built (since 2026-12-09); `check_outfit` covers its layers.
 
 ## What she wears
 

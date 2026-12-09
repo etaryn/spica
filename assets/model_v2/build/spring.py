@@ -15,7 +15,8 @@ import body as shape
 PONY = dict(stiffness=0.14, drag=0.60, cone=8, margin=0.010, follow=0.0, hang=0.6)
 BUST = dict(stiffness=0.20, drag=0.70, cone=6, margin=0.0, follow=0.6, hang=0.0)
 BOB = dict(stiffness=0.08, drag=0.60, cone=8, margin=0.0, follow=0.0, hang=0.3)
-SOLID = ("Body", "Face", "hoodie", "hair_bob")
+SOLID = ("Body", "Face", "hair_bob")
+OVER = ("parka", "top")  # her outer cloth, whichever outfit she wears: the ponytail rests on its shoulder
 TORSO = np.array(shape.TORSO)  # her measured outline by height: half width, front, back
 BOB_SECTORS, BOB_BONE = 8, "J_Sec_Bob%d"  # the bob's swing bones, one per sector round her head, made by clips.py
 ROOTS = (("J_Sec_Pony1", PONY), ("J_Sec_L_Bust1", BUST), ("J_Sec_R_Bust1", BUST)) + tuple((BOB_BONE % k, BOB) for k in range(BOB_SECTORS))
@@ -48,7 +49,8 @@ def clear(arm):
             pb.rotation_quaternion = (1, 0, 0, 0)
 
 
-def solid_tree(names=SOLID):
+def solid_tree(names=None):
+    names = names or SOLID + tuple(n for n in OVER if n in bpy.data.objects)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     verts, tris = [], []
     for name in names:
@@ -71,7 +73,7 @@ def clearance(tree, p):
 
 
 def out_of_torso(p, margin, drop=0.0):
-    """If p is inside her outline, the nearest place just outside it. By measurement, because the skin under the hoodie has been removed."""
+    """If p is inside her outline, the nearest place just outside it. By measurement, because the skin under her clothes has been removed."""
     z = p.z + drop  # how far her body has come down from standing, as when she sits
     if not TORSO[0, 0] <= z <= TORSO[-1, 0]:
         return p

@@ -169,7 +169,7 @@ sleeves (Ethan's pick of none, 4 and 12). The sleeve keeps its girth: 66.9 mm be
 **Step 4:** the full build (`run.sh`) passed. `check_outfit` passes in every pose, both for the parka and for the
 code-built fallback. Sit is reported, not failed: 8 shorts points and 67 parka points for the parka. In `run_rig_check`,
 `check_fit`, `check_tee` and `check_expressions` pass. `check_rig`, `check_drape` and `check_spring` still stop on
-the missing `hoodie`, a known gap since the outfit swap. `compare_rest` reports her look changed, as it must until its
+the missing `hoodie`, a known gap since the outfit swap (closed 2026-12-09: they measure either outfit now). `compare_rest` reports her look changed, as it must until its
 reference renders are refreshed. The VRM exports and `check_vrm` passes; the player matches Blender in the full,
 three-quarter, back and reel views. A new sample sheet (arms down, arms up, sit, stride) was rendered for
 Ethan; like every render of the bought outfit it is not kept in git.

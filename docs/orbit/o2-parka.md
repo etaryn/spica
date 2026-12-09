@@ -158,7 +158,6 @@ Other risks:
   her bones but nothing swings them: `spring.py` bakes only her ponytail, bust and bob, and the VRM export writes no
   spring bones. Next step when wanted: add the hem chains to `spring.py` for the Blender reels, and export them as VRM
   spring bones for the player. The drawstrings would follow the same way.
-- Moving `check_rig`, `check_drape` and `check_spring` off the hoodie (Task 7 of `o2-outfit-plan.md`).
 - The face overhaul.
 - Asking bobcat about corporate use, or about putting her VRM inside the app. Ethan does this when Spica needs it.
 

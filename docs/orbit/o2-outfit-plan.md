@@ -1004,10 +1004,11 @@ Expected:
   - remove the hoodie weighting (its `skin_cloth` call, the `ARMPIT_*` spread, the zip entries in the carried
     list);
   - remove `covered_faces` and its `HIDE_*` constants.
-- Checks:
+- Checks (`check_rig`, `check_drape`, `check_spring` and `run_rig_check.sh` moved off the hoodie 2026-12-09, for
+  either outfit: see `DECISIONS.md`; `check_fit`, `check_tee` and `check_clips` are still the hoodie's):
   - `check_rig.py`: `GARMENTS` takes `top`, `belt`, `skirt`, `briefs` in place of `hoodie`/`shorts*`; its
     joint and skin-showing tests use the outfit's covered region; remove the hoodie's open-V exception.
-  - Delete `check_fit.py` and `check_drape.py` (hoodie only; `check_outfit.py` covers their rules).
+  - Delete `check_fit.py` (hoodie only; `check_outfit.py` covers its rules). `check_drape.py` stays, moved to the outfit.
   - `run_rig_check.sh`: run `check_outfit` in their place.
   - `check_clips.py` seat test: `hoodie` → `skirt` (the skirt's points inside her shorts' place → inside her body).
 - `render.py:83`: drop `SPICA_HOODIE`/`SPICA_LINING`/`SPICA_SHORTS`; add `SPICA_TOP`, `SPICA_SKIRT`.

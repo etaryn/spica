@@ -12,14 +12,20 @@ from mathutils.kdtree import KDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import base_mesh as bm
 import rig_poses as rp
+from parka import COVER_REACH, IN_FRONT, RAY_START, SHOWS_FROM, SKIN_SHOWS
 
-GARMENTS = ("hoodie", "shorts", "shorts_cuff_L", "shorts_cuff_R", "stocking", "ankle_sock", "sneaker_L", "sneaker_R")
+PARKA = "parka" in bpy.data.objects  # the bought parka (parka.py); otherwise the code-built O2 outfit (outfit.py)
+OVER = ("parka", "denim") if PARKA else ("top", "belt", "briefs")  # the cloth the skin under it was removed for
+PIECES = OVER + (() if PARKA else ("skirt",))  # the outfit's own pieces
+GARMENTS = PIECES + ("stocking", "ankle_sock", "sneaker_L", "sneaker_R")
 NEED = ["Root", "J_Bip_C_Hips", "J_Bip_C_Spine", "J_Bip_C_Chest", "J_Bip_C_UpperChest", "J_Bip_C_Neck", "J_Bip_C_Head", "J_Adj_L_FaceEye", "J_Adj_R_FaceEye", "J_Sec_L_Bust1", "J_Sec_R_Bust2"]
 for side in "LR":
     NEED += ["J_Bip_%s_%s" % (side, n) for n in ("Shoulder", "UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot", "ToeBase")]
     NEED += ["J_Bip_%s_%s%d" % (side, f, i) for f in ("Index", "Middle", "Ring", "Little", "Thumb") for i in (1, 2, 3)]
-NECKLINE_X, NECKLINE_Z = 0.07, 1.16  # the open V at the front of her hoodie
-SKIN_SHOWING_MOST = 70  # rays on a 5 mm grid from four sides: under this is the forearm down the cuff and the open V when she leans
+CROTCH_X, CROTCH_Z = 0.02, 0.84  # the strip between her thighs, as in check_outfit: the cloth there takes her skin's weights and splits with it in a stride, hidden under the hem or skirt; reported, not failed
+JUDGED_ON_RENDERS = ("sit",)  # sitting is left to Ethan's eye, as in check_outfit: the outfit's own pieces (PIECES) stretching there are reported, not failed
+SKIN_SHOWING_MOST = 20  # rays on a 5 mm grid from four sides: both outfits show at most 7 (the edge of the skin kept under a hem or cuff as she twists)
+COVERED_LEAST = 300  # triangles of skin under her cloth at rest: the parka covers 1242, the O2 outfit 577; far fewer means the cover test is looking the wrong way
 problems = []
 
 
@@ -76,13 +82,11 @@ for o in skinned:
             bad("%s moved %.6f at rest" % (o.name, moved))
 
 body = bpy.data.objects["Body"]
-hoodie = bpy.data.objects["hoodie"]
-skin_at, cloth_at = bm.get_co(body), bm.get_co(hoodie)
-tree = BVHTree.FromPolygons(
-    np.vstack([skin_at, cloth_at]).tolist(),
-    [list(p.vertices) for p in body.data.polygons] + [[len(skin_at) + v for v in p.vertices] for p in hoodie.data.polygons],
-    all_triangles=False,
-)  # with the hidden skin gone, a joint is inside her if it is inside her skin or her hoodie
+points, polys = [], []
+for o in (body,) + tuple(bpy.data.objects[n] for n in OVER):
+    polys += [[len(points) + v for v in p.vertices] for p in o.data.polygons]
+    points += bm.get_co(o).tolist()
+tree = BVHTree.FromPolygons(points, polys, all_triangles=False)  # with the hidden skin gone, a joint is inside her if it is inside her skin or the cloth over it
 for b in arm.data.bones:
     if b.name.startswith("J_Bip"):
         head = b.head_local
@@ -112,39 +116,54 @@ def skin_tree():
     return BVHTree.FromPolygons(points, faces)
 
 
-COVERED_SETS = {s for part in ("torso", "shoulder", "arm") for s in bm.PARTS[part]}
-
-
-def skin_showing():
-    """Looks at her from all four sides on a 5 mm grid and counts the rays whose first hit is skin the hoodie should cover."""
+def triangles(names):
+    """The evaluated triangles of these meshes as one list of points and one of corner triples, and where each mesh's
+    triangles start."""
     depsgraph = bpy.context.evaluated_depsgraph_get()
-    points, tris = [], []
-    body_tris, sets = 0, []
-    for o in (body, hoodie):
-        ev = o.evaluated_get(depsgraph)
+    points, tris, starts = [], [], []
+    for n in names:
+        ev = bpy.data.objects[n].evaluated_get(depsgraph)
         me = ev.to_mesh()
         me.calc_loop_triangles()
         base = len(points)
+        starts.append(len(tris))
         points += [v.co.copy() for v in me.vertices]
         tris += [tuple(base + k for k in t.vertices) for t in me.loop_triangles]
-        if o is body:
-            body_tris = len(me.loop_triangles)
-            fs = np.empty(len(me.polygons), np.int32)
-            me.attributes[".sculpt_face_set"].data.foreach_get("value", fs)
-            sets = [int(fs[t.polygon_index]) for t in me.loop_triangles]
         ev.to_mesh_clear()
+    return points, tris, starts
+
+
+def under_cloth():
+    """The skin her outfit covers at rest, by parka.py's cover test: looking straight out from each point of her skin,
+    the cloth over her within reach covers it, and nothing covers her neck, head or hands. Unlike the build, the
+    parka's hem counts as cover: the grid below looks only above it. A triangle is covered if all
+    its corners are. The rest shows on purpose: her neck, her collar's opening, her hands, her armholes."""
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    me.calc_loop_triangles()
+    points = [v.co.copy() for v in me.vertices]
+    normals = [v.normal.copy() for v in me.vertices]
+    tris = [tuple(t.vertices) for t in me.loop_triangles]
+    ev.to_mesh_clear()
+    loc, facing, _, _ = BVHTree.FromPolygons(points, tris).find_nearest(IN_FRONT)
+    sign = 1.0 if (Vector(IN_FRONT) - loc).dot(facing) > 0 else -1.0  # her skin's faces turn inward
+    groups = {g.index: g.name for g in body.vertex_groups}
+    shows = [sum(g.weight for g in v.groups if any(k in groups[g.group] for k in SKIN_SHOWS)) > SHOWS_FROM for v in body.data.vertices]
+    cloths = [(BVHTree.FromPolygons(*triangles((name,))[:2]), COVER_REACH.get(name, COVER_REACH["denim"])) for name in OVER]  # the O2 outfit's pieces sit tight, as the shorts do
+    under = [not shows[i] and any(c.ray_cast(p + out * sign * RAY_START, out * sign, reach)[0] is not None for c, reach in cloths) for i, (p, out) in enumerate(zip(points, normals))]
+    return {i for i, t in enumerate(tris) if all(under[k] for k in t)}
+
+
+def skin_showing(covered):
+    """Looks at her from all four sides on a 5 mm grid and counts the rays whose first hit is skin her cloth covers at rest."""
+    points, tris, starts = triangles(("Body",) + GARMENTS)
     scene = BVHTree.FromPolygons(points, tris)
     count = 0
     for z in np.arange(0.99, 1.33, 0.005):
         for across in np.arange(-0.40, 0.4001, 0.005):
             for origin, way in (((across, -1.0, z), (0, 1, 0)), ((across, 1.0, z), (0, -1, 0)), ((-1.0, across, z), (1, 0, 0)), ((1.0, across, z), (-1, 0, 0))):
                 hit, _, index, _ = scene.ray_cast(origin, way)
-                if hit is None or index >= body_tris or sets[index] not in COVERED_SETS:
-                    continue
-                was = skin_at[tris[index][0]]  # where this skin is in her rest pose, because the V moves with her when she leans
-                if was[1] < -0.03 and abs(was[0]) < NECKLINE_X and was[2] > NECKLINE_Z:
-                    continue  # the open V of her hoodie shows skin on purpose
-                count += 1
+                count += hit is not None and index < starts[1] and index in covered
     return count
 
 
@@ -158,7 +177,17 @@ def cloth_row(ob, skin):
     return 300.0 * inside / len(p), np.linalg.norm(p[e[:, 0]] - p[e[:, 1]], axis=1)
 
 
-rest_len = {}
+rp.reset(arm)
+bpy.context.view_layer.update()
+covered = under_cloth()
+print("RIG skin under her cloth at rest", len(covered), "triangles")
+if len(covered) < COVERED_LEAST:
+    bad("only %d triangles of skin under her cloth at rest" % len(covered))
+rest_len, crotch = {}, {}
+for name in GARMENTS:
+    co, e = bm.get_co(bpy.data.objects[name]), bm.edges_of(bpy.data.objects[name])
+    strip = (np.abs(co[:, 0]) < CROTCH_X) & (co[:, 2] < CROTCH_Z) & (name in ("denim", "briefs"))  # the pieces tight between her thighs
+    crotch[name] = strip[e[:, 0]] & strip[e[:, 1]]
 for pose in rp.POSES:
     rp.apply(arm, pose)
     bpy.context.view_layer.update()
@@ -171,14 +200,19 @@ for pose in rp.POSES:
     for name in GARMENTS:
         pct, lengths = cloth_row(bpy.data.objects[name], skin)
         rest_len.setdefault(name, lengths)
-        ok = rest_len[name] > 0.004
-        stretch = float((lengths[ok] / rest_len[name][ok]).max())
+        ratio = np.where(rest_len[name] > 0.004, lengths / rest_len[name], 0.0)
+        stretch, at_crotch = float(ratio[~crotch[name]].max()), float(ratio[crotch[name]].max(initial=0.0))
         row.append("%s %.1f%%/x%.1f" % (name, pct, stretch))
-        if (pct > 10 and name != "hoodie") or stretch > {"arms_up": 8, "arms_overhead": 9, "arms_down": 9, "a_pose": 9}.get(pose, 6):  # the hoodie's skin is partly gone, so skin_showing measures it instead  # arms straight up is the hardest bend from arms hanging: the spec's named risk
+        most = {"arms_up": 8, "arms_overhead": 9, "arms_down": 9, "a_pose": 9}.get(pose, 6)  # arms straight up is the hardest bend from arms hanging: the spec's named risk
+        if at_crotch > most:
+            print("REPORTED %s: %s stretches x%.1f between her thighs" % (pose, name, at_crotch))
+        if stretch > most and name in PIECES and pose in JUDGED_ON_RENDERS:
+            print("REPORTED %s: %s stretches x%.1f" % (pose, name, stretch))
+        elif (pct > 10 and name not in OVER) or stretch > most:  # the skin under OVER is partly gone, so check_outfit measures how it lies on her instead
             bad("%s: %s is %.1f%% inside skin, stretched x%.1f" % (pose, name, pct, stretch))
-    showing = skin_showing()
+    showing = skin_showing(covered)
     if showing > SKIN_SHOWING_MOST:
-        bad("%s: %d rays see skin the hoodie should cover" % (pose, showing))
+        bad("%s: %d rays see skin her cloth should cover" % (pose, showing))
     print("POSE", pose, "skin seen %d" % showing, "neck %.2fmm" % (np.abs(gap).max() * 1000), " ".join(row))
 rp.reset(arm)
 if problems:

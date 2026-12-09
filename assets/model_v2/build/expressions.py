@@ -13,7 +13,8 @@ from mathutils.kdtree import KDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import base_mesh as bm
 import face_expr
-import lip_line
+import eye_paint
+import skin_paint
 import rig
 import v1_face as vf
 
@@ -271,7 +272,8 @@ def main():
     assert mouth.name == face_expr.MOUTH, "a material of that name was already in the file: " + mouth.name
     mouth_outline(face, line, clear)
     add_overlay()
-    lip_line.paint(face)
+    skin_paint.paint(face)
+    eye_paint.paint()
     add_water(face, bpy.data.objects["Armature"])
     face_expr.use("neutral")
     print("EXPR keys", len(face.data.shape_keys.key_blocks))

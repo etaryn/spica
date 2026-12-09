@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 TEX = HERE.parent.parent / "model" / "tex" / "face"
 sys.path.append(str(HERE.parent.parent / "model" / "build"))
 import expr_defs  # noqa: E402
-import lip_line  # noqa: E402
+import skin_paint  # noqa: E402
 
 NAMES = list(expr_defs.EXPRESSIONS)
 FOLLOWERS = ("face_outline", "mouth_outline", "accent_tattoo")
@@ -73,7 +73,7 @@ def use(name, table=expr_defs.EXPRESSIONS, tex=TEX, drawn=DRAWN):
     face.material_slots[0].material = bpy.data.materials[MOUTH if mouth else "face_hidden"]
     painted = "lip_k" in bpy.data.materials["face_skin"].node_tree.nodes
     bpy.data.objects["mouth_outline"].hide_render = not mouth or painted  # the painted line replaces the shell's
-    lip_line.show(mouth)  # a face that still draws its mouth shows that alone
+    skin_paint.show_lip(mouth)  # a face that still draws its mouth shows that alone
     set_overlay(e.get("overlays", []), tex)
     show_drawn(name, tex, drawn)
     bpy.data.objects["accent_face_mouth"].delta_location = (0, -e.get("mouth_forward", 0.0), 0)  # puffed cheeks would otherwise swallow a drawn mouth

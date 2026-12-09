@@ -20,7 +20,8 @@ CLOSURE = {
 }
 SYMBOLS = {"blush", "blush_light", "flush", "tears_teary", "tears_weeping", "tears_cry", "pale"}  # objects, not keys
 OPENS = {"Fcl_MTH_A", "Fcl_MTH_I", "Fcl_MTH_U", "Fcl_MTH_E", "Fcl_MTH_O", "Mouth_A", "Mouth_I", "Mouth_U", "Mouth_E",
-         "Mouth_O", "Mouth_Joy", "Mouth_Surprised", "Mouth_Large", "jawOpen", "tongueOut", "Fcl_MTH_Large"}
+         "Mouth_O", "Mouth_Joy", "Mouth_Surprised", "Mouth_Large", "jawOpen", "tongueOut", "Fcl_MTH_Large",
+         "Fcl_MTH_Joy"}
 
 
 def region(key):

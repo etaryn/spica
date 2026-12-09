@@ -8,7 +8,7 @@ from pathlib import Path
 MODEL = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "model")
 REQUIRED = """hips spine chest head neck leftUpperArm leftLowerArm leftHand rightUpperArm rightLowerArm rightHand
 leftUpperLeg leftLowerLeg leftFoot rightUpperLeg rightLowerLeg rightFoot leftEye rightEye""".split()  # chest, neck, eyes: required by the player
-PRESETS = "aa ih ou ee oh blink blinkLeft blinkRight happy angry sad relaxed surprised".split()
+PRESETS = "aa ih ou ee oh blink blinkLeft blinkRight lookLeft lookRight lookUp lookDown happy angry sad relaxed surprised".split()
 
 
 def gltf(path):
@@ -46,6 +46,13 @@ for name in faces:
     for half in (custom[faces[name]["upper"]], custom[faces[name]["mouth"]]):
         assert all(0 <= b["weight"] <= 1 for b in half.get("morphTargetBinds", [])), (name, "weights must be 0-1")
 assert faces["fond"]["closure"] == 0.9 and faces["observing"]["closure"] == 0.2
+look_at = vrm["lookAt"]
+assert look_at["type"] == "expression", "her eye bones sit on the iris: darts must turn her eyes through her Gaze keys"
+for side in ("rangeMapHorizontalInner", "rangeMapHorizontalOuter", "rangeMapVerticalDown", "rangeMapVerticalUp"):
+    assert look_at[side] == {"inputMaxValue": 20, "outputScale": 1}, (side, look_at[side])
+for name, key in (("lookLeft", "Gaze_L"), ("lookRight", "Gaze_R"), ("lookUp", "Gaze_Up"), ("lookDown", "Gaze_Down")):
+    keys = [b["weight"] for b in vrm["expressions"]["preset"][name]["morphTargetBinds"]]
+    assert keys and all(w == 1 for w in keys), (name, "binds", key)
 node_names = set(nodes.values())
 absent = sorted({s for f in faces.values() for s in f["symbols"]} - node_names)
 assert not absent, f"symbols with no mesh in the VRM: {absent}"

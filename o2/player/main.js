@@ -377,12 +377,11 @@ window.face = (name) => alive.setFace(name);
 window.speak = (on) => alive.setSpeaking(on);
 window.step = (dt) => {
   const { weights, gaze } = alive.step(dt);
+  // her lookAt is expression-driven (lookLeft... on her Gaze keys); it sets them before showFace applies every expression
+  vrm.lookAt.yaw = gaze.yaw;
+  vrm.lookAt.pitch = gaze.pitch;
+  vrm.lookAt.update(dt);
   showFace(weights);
-  if (vrm.lookAt) {
-    vrm.lookAt.yaw = gaze.yaw;
-    vrm.lookAt.pitch = gaze.pitch;
-    vrm.lookAt.update(dt);
-  }
   window.draw();
 };
 

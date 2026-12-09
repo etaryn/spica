@@ -1,5 +1,11 @@
 {
-  "blink": { "intervalRange": [2.2, 5.5], "blinkDuration": 0.15, "doubleBlinkChance": 0.12, "secondBlinkScale": 0.8, "doubleBlinkGap": 0.2 },
+  "blink": {
+    "intervalRange": [2.2, 5.5],
+    "blinkDuration": 0.15,
+    "doubleBlinkChance": 0.12,
+    "secondBlinkScale": 0.8,
+    "doubleBlinkGap": 0.2
+  },
   "saccade": {
     "maxYaw": 8,
     "maxPitch": 4,

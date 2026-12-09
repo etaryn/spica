@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const FFMPEG = process.env.FFMPEG || join(ROOT, "..", "node_modules", "ffmpeg-static", "ffmpeg.exe");
+const FFMPEG =
+  process.env.FFMPEG || join(ROOT, "..", "node_modules", "ffmpeg-static", "ffmpeg.exe");
 const FPS = 30;
 const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const TYPES = {
@@ -58,9 +59,27 @@ async function clip(view, seconds, out, scriptPath) {
   const script = scriptPath ? JSON.parse(await readFile(scriptPath, "utf8")) : [];
   const { page, close } = await open(view);
   await mkdir(dirname(out), { recursive: true });
-  const enc = spawn(FFMPEG, ["-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", "-c:v", "libx264",
-    "-pix_fmt", "yuv420p", out], { stdio: ["pipe", "ignore", "inherit"] });
-  const done = new Promise((resolve, reject) => enc.on("close", (c) => (c ? reject(new Error("ffmpeg " + c)) : resolve())));
+  const enc = spawn(
+    FFMPEG,
+    [
+      "-y",
+      "-f",
+      "image2pipe",
+      "-framerate",
+      String(FPS),
+      "-i",
+      "-",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      out,
+    ],
+    { stdio: ["pipe", "ignore", "inherit"] },
+  );
+  const done = new Promise((resolve, reject) =>
+    enc.on("close", (c) => (c ? reject(new Error("ffmpeg " + c)) : resolve())),
+  );
   try {
     let quietAt = Infinity;
     for (let i = 0; i < Math.round(seconds * FPS); i++) {
@@ -77,7 +96,9 @@ async function clip(view, seconds, out, scriptPath) {
         quietAt = Infinity;
       }
       await page.evaluate((dt) => window.step(dt), 1 / FPS);
-      const data = await page.evaluate(() => document.querySelector("canvas").toDataURL("image/png"));
+      const data = await page.evaluate(() =>
+        document.querySelector("canvas").toDataURL("image/png"),
+      );
       if (!enc.stdin.write(Buffer.from(data.split(",")[1], "base64")))
         await new Promise((r) => enc.stdin.once("drain", r));
     }
@@ -126,4 +147,7 @@ async function still(view, out) {
 const [mode, view = "chest", ...rest] = process.argv.slice(2);
 if (mode === "still") await still(view, rest[0] || join(ROOT, "renders", `${view}.png`));
 else if (mode === "clip") await clip(view, +rest[0], rest[1], rest[2]);
-else console.log("usage: node record.js still <view> [out.png] | clip <view> <seconds> <out.mp4> [script.json]");
+else
+  console.log(
+    "usage: node record.js still <view> [out.png] | clip <view> <seconds> <out.mp4> [script.json]",
+  );

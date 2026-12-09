@@ -31,8 +31,11 @@ SIZE = 1024
 FOLD_SMOOTH = 40
 
 # The VRM presets as key -> percent: vowels and blinks from her VRoid face keys, the five emotions from her recipes.
-# look_* stay out: the player turns her eyes itself.
+# look_* turn her eyes through her own Gaze keys (20 degrees at 100): her eye bones sit on the iris, so a bone turn
+# would barely move it.
+GAZE_DEGREES = 20
 PRESETS = {
+    "lookLeft": {"Gaze_L": 100}, "lookRight": {"Gaze_R": 100}, "lookUp": {"Gaze_Up": 100}, "lookDown": {"Gaze_Down": 100},
     "aa": {"Fcl_MTH_A": 100}, "ih": {"Fcl_MTH_I": 100}, "ou": {"Fcl_MTH_U": 100}, "ee": {"Fcl_MTH_E": 100}, "oh": {"Fcl_MTH_O": 100},
     "blink": {"Fcl_EYE_Close": 100}, "blink_left": {"Fcl_EYE_Close_L": 100}, "blink_right": {"Fcl_EYE_Close_R": 100},
     **{name: {**r["upper"], **r["mouth"]} for name, r in face_recipes.PRESETS.items()},
@@ -559,7 +562,11 @@ bpy.ops.vrm.assign_vrm1_humanoid_human_bones_automatically(armature_object_name=
 ext.vrm1.humanoid.pose = "restPositionPose"  # her rest is already the T-pose; the default re-poses her and shifts every arm turn in pose.json
 preset = ext.vrm1.expressions.preset
 for name, keys in PRESET_BINDS.items():
-    bind(getattr(preset, name), keys)
+    bind(getattr(preset, {"lookLeft": "look_left", "lookRight": "look_right", "lookUp": "look_up", "lookDown": "look_down"}.get(name, name)), keys)
+look_at = ext.vrm1.look_at
+look_at.type = "expression"
+for side in ("range_map_horizontal_inner", "range_map_horizontal_outer", "range_map_vertical_down", "range_map_vertical_up"):
+    getattr(look_at, side).input_max_value, getattr(look_at, side).output_scale = GAZE_DEGREES, 1.0
 # Each face as two custom expressions, as Kyndred registers them (kyn_<e>, kyn_<e>_m): face_<name> (upper half) and
 # face_<name>_m (mouth), so a talking face can duck its mouth alone; the prefix keeps "angry" off the preset of that name. Symbols and iris brightness ride in face.json: the player swaps every material.
 custom = ext.vrm1.expressions.custom

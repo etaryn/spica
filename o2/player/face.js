@@ -37,7 +37,8 @@ export function createFace({ config, faces, random }) {
 
   function blinkNow() {
     blinks.push({ at: clock, scale: 1 });
-    if (random() < B.doubleBlinkChance) blinks.push({ at: clock + B.doubleBlinkGap, scale: B.secondBlinkScale });
+    if (random() < B.doubleBlinkChance)
+      blinks.push({ at: clock + B.doubleBlinkGap, scale: B.secondBlinkScale });
     nextBlink = clock + between(B.intervalRange);
   }
 
@@ -52,19 +53,26 @@ export function createFace({ config, faces, random }) {
       gaze.pitch = (random() * 2 - 1) * S.maxPitch;
       holdLeft = between(S.glanceHold);
     }
-    const large = Math.abs(gaze.yaw - before.yaw) > S.maxYaw || Math.abs(gaze.pitch - before.pitch) > S.maxPitch;
+    const large =
+      Math.abs(gaze.yaw - before.yaw) > S.maxYaw ||
+      Math.abs(gaze.pitch - before.pitch) > S.maxPitch;
     if (large && random() < S.blinkOnLargeSaccade) blinkNow();
   }
 
   function blinkWeight() {
-    const face = faces[current];
-    if (!face || face.symbol) return 0;
+    // every face still showing counts, so a blink in a fade never pushes her lids past shut, and none lands while a
+    // face whose tears are drawn to its open lids is over half on (when its water shows)
+    let shut = 0;
+    for (const [name, w] of layers) {
+      if (faces[name].symbol && w > 0.5) return 0;
+      shut += w * faces[name].closure;
+    }
     let w = 0;
     for (const b of blinks) {
       const t = (clock - b.at) / B.blinkDuration;
       if (t >= 0 && t <= 1) w = Math.max(w, b.scale * (1 - Math.abs(2 * t - 1)));
     }
-    return w * (1 - face.closure); // a face that already closes her lids leaves the blink only what is left
+    return w * (1 - Math.min(1, shut)); // a face that already closes her lids leaves the blink only what is left
   }
 
   function mouth(dt) {
@@ -79,7 +87,9 @@ export function createFace({ config, faces, random }) {
       };
     }
     if (!syllable.vowel) return {};
-    return { [syllable.vowel]: syllable.peak * Math.sin((Math.PI * syllable.at) / syllable.length) };
+    return {
+      [syllable.vowel]: syllable.peak * Math.sin((Math.PI * syllable.at) / syllable.length),
+    };
   }
 
   return {

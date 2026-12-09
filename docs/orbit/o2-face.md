@@ -83,7 +83,7 @@ downloaded or kept; their bought model was not fetched.
 One source of truth: `assets/model_v2/build/face_parts.py` (every part: its keys, region, eye closure,
 symbol) and `face_recipes.py` (the 32 as `upper` and `mouth` part lists with weights). Blender's
 `face_expr2.use(name)` applies a recipe, so O1 reels and sprites keep working; the VRM export writes the
-same recipes as VRM custom expressions (`<name>` and `<name>_m`); the player reads them by name.
+same recipes as VRM custom expressions (`face_<name>` and `face_<name>_m`, named in `face.json`); the player reads them by name.
 
 - **F1, measure the mouth.** Closed shapes on the sculpted mouth: rest, smile, corners down, pout ∧,
   cat ω, smirk, from her keys at a reel close-up and the chest-up view. Measure the lip seam's line
@@ -113,7 +113,7 @@ same recipes as VRM custom expressions (`<name>` and `<name>_m`); the player rea
   mouth. **Gate:** one sheet, old and new side by side for all 32; Ethan marks the ones to fix.
 - **F5, the alive layer** in the player: blinks, eye darts and glances, 0.4 s fades, the mouth easing to
   0.35 while she talks, lid-closing faces scaling the blink down, symbol eyes blocking it, the mock mouth
-  until a voice exists. Every number in one config file, `o2/player/face.json`, Kyndred's values to start.
+  until a voice exists. Every number in one config file, `o2/player/face.config.json`, Kyndred's values to start.
   **Gate:** a 10 s silent clip that moves through four faces, and 5 s of mock talking under one face.
 - **F6, delete what the parts replace:** the drawn mouth lines and the decal mouth, the overlay slot and
   its pictures, the per-expression water fitting, the player's mouth swap, `PRESETS` mapping whole-face

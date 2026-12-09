@@ -1,5 +1,5 @@
 # Checks an O2 export: every VRM 1.0 required bone, every preset the player uses bound to her face, the arms-down
-# shape keys present, and every texture look.json names on disk.  python o2/export/check_vrm.py [model dir]
+# shape keys present, every texture look.json names on disk, and her faces (face.json) as custom expressions.  python o2/export/check_vrm.py [model dir]
 import json
 import struct
 import sys
@@ -39,4 +39,15 @@ nodes = {i: n["name"] for i, n in enumerate(j["nodes"])}
 human_nodes = {nodes[b["node"]] for b in bones.values()}
 stray = [b for b in pose["bones"] if b not in human_nodes]
 assert not stray, f"arms-down turns on bones outside the humanoid: {stray}"
-print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(files)} textures, {len(pose['bones'])} posed bones")
+faces = json.loads((MODEL / "face.json").read_text())["faces"]
+custom = vrm["expressions"].get("custom", {})
+for name in faces:
+    assert faces[name]["upper"] in custom and faces[name]["mouth"] in custom, name
+    for half in (custom[faces[name]["upper"]], custom[faces[name]["mouth"]]):
+        assert all(0 <= b["weight"] <= 1 for b in half.get("morphTargetBinds", [])), (name, "weights must be 0-1")
+assert faces["fond"]["closure"] == 0.9 and faces["observing"]["closure"] == 0.2
+node_names = set(nodes.values())
+absent = sorted({s for f in faces.values() for s in f["symbols"]} - node_names)
+assert not absent, f"symbols with no mesh in the VRM: {absent}"
+assert not {"accent_face_mouth", "mouth_outline"} & node_names, "the drawn mouth and the lip shell are retired"
+print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(faces)} faces, {len(files)} textures, {len(pose['bones'])} posed bones")

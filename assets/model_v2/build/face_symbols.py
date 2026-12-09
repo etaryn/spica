@@ -3,7 +3,7 @@
 # carries them as meshes a face makes visible. Skin pictures become a copy of her face's skin under the picture,
 # lifted a fraction of a millimetre and carrying her face's keys so it moves with her; the water in her eyes
 # becomes a copy of the water patch (accent_water), the shell her tears are already drawn on.
-# Run after expr2_draw.py: blender -b assets/model_v2/spica-v2.blend --python-exit-code 1 -P assets/model_v2/build/face_symbols.py
+# Run after symbol_draw.py: blender -b assets/model_v2/spica-v2.blend --python-exit-code 1 -P assets/model_v2/build/face_symbols.py
 import sys
 from pathlib import Path
 

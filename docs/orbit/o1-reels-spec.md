@@ -69,7 +69,7 @@ Three things cross between the branches.
 ```
 
 `frames` is the clip's length (one cycle for a loop), `tags` are the still tags (`sprites.TAGS`),
-`faces` are the 32 of `expr2_defs.py`.
+`faces` are the 32 of `face_recipes.py`.
 
 **2. Edit list, `main` to the renderer.** `reel.json`, one entry per shot, in order:
 

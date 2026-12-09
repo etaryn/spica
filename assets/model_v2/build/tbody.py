@@ -31,7 +31,7 @@ def neck_base(points):
 
 
 def main():
-    accents.HEAD_PARTS = tuple(n for n in ("Face", "face_outline", "accent_face_mouth") if n in bpy.data.objects)
+    accents.HEAD_PARTS = tuple(n for n in ("Face", "face_outline") if n in bpy.data.objects)
     accents.shrink_head()
     body = bpy.data.objects["Body"]
     p = bm.get_co(body)

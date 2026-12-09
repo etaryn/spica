@@ -22,7 +22,7 @@ for stage in "head shoulders" "shoulders clothes" "clothes hair" "hair accents" 
   step "$B" -b "$ROOT/spica-v2-$1.blend" --python-exit-code 1 -P "$ROOT/build/$2.py"
 done
 step "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/expr2_lids.py"
-step python -I "$ROOT/build/expr2_draw.py"
+step python -I "$ROOT/build/symbol_draw.py"
 step "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/face_symbols.py"
 rm -f "$R"/views/*.png "$R/full.png" "$R/legs.png"  # a picture still open in a viewer would block the save
 SPICA_POSE=arms_down "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/render.py" -- "$R/views" toon front,q,side,back,wide,face,foot,hips,legs,torso,torsoq 2>&1 | grep -E "^Error|Traceback"

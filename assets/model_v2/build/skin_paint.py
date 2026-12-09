@@ -131,35 +131,21 @@ def save(name, rgba):
     return image
 
 
-def show_lip(on):
-    """Shows or hides the painted line, in a session with the built model."""
-    nodes = bpy.data.materials["face_skin"].node_tree.nodes
-    if "lip_k" in nodes:
-        nodes["lip_k"].inputs[1].default_value = 1.0 if on else 0.0
-
-
 def layer(image, name):
-    """Lays a painting over her skin colour, above the paintings before it and under the expression overlay."""
+    """Lays a painting over her skin colour, above the paintings before it."""
     t = bpy.data.materials["face_skin"].node_tree
     if name + "_tex" in t.nodes:
         t.nodes[name + "_tex"].image = image
         return image
     emit = next(n for n in t.nodes if n.type == "EMISSION")
     link = next(l for l in t.links if l.to_node == emit and l.to_socket.name == "Color")
-    if "overlay_k" in t.nodes:  # go under the overlay: into its mix's skin input
-        over = next(l.to_node for l in t.links if l.from_node.name == "overlay_k")
-        link = next(l for l in t.links if l.to_node == over and l.to_socket.name == "A")
     before, target = link.from_socket, link.to_socket
     t.links.remove(link)
     tex = t.nodes.new("ShaderNodeTexImage")
     tex.name, tex.image, tex.extension, tex.interpolation = name + "_tex", image, "CLIP", "Linear"
-    k = t.nodes.new("ShaderNodeMath")  # 1 shows it, 0 hides it (the lip line, on a face that still draws its mouth)
-    k.name, k.operation = name + "_k", "MULTIPLY"
-    k.inputs[1].default_value = 1.0
     mix = t.nodes.new("ShaderNodeMix")
     mix.name, mix.data_type = name + "_mix", "RGBA"
-    t.links.new(tex.outputs["Alpha"], k.inputs[0])
-    t.links.new(k.outputs["Value"], mix.inputs["Factor"])
+    t.links.new(tex.outputs["Alpha"], mix.inputs["Factor"])
     t.links.new(before, mix.inputs["A"])
     t.links.new(tex.outputs["Color"], mix.inputs["B"])
     t.links.new(mix.outputs["Result"], target)

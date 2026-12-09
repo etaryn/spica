@@ -39,4 +39,5 @@ for name in ("rest",) + tuple(fr.RECIPES):
     want = {**fr.recipe(name)["upper"], **fr.recipe(name)["mouth"]}
     for k in face.shape_keys.key_blocks[1:]:
         assert abs(k.value - want.get(k.name, 0) / 100) < 1e-6, (name, k.name)
+assert not {"accent_face_mouth", "mouth_outline"} & set(bpy.data.objects.keys()), "the drawn mouth and the lip shell are gone"
 print("RECIPES passed", len(fr.RECIPES), "faces,", len(fr.PRESETS), "presets")

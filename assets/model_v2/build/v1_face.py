@@ -2,7 +2,6 @@
 # Both faces are the same VRoid mesh point for point, so each point takes v1's place, resized to v2's head.
 import bpy
 import numpy as np
-from mathutils import Matrix
 from mathutils.kdtree import KDTree
 
 import base_mesh as bm
@@ -53,10 +52,10 @@ def clear_lip_line(face, points):
 
 
 def adopt(face):
-    """Moves the features and the skin round them to v1's places, and swaps in v1's feature materials and mouth."""
+    """Moves the features and the skin round them to v1's places, and swaps in v1's feature materials."""
     with bpy.data.libraries.load(str(V1_FILE), link=False) as (_, wanted):
-        wanted.objects = ["Face", "face_decal_back"]
-    v1, decal = wanted.objects
+        wanted.objects = ["Face"]
+    v1 = wanted.objects[0]
     assert len(v1.data.vertices) == len(face.data.vertices), "the two faces no longer match point for point"
     assert all(list(a.vertices) == list(b.vertices) for a, b in zip(v1.data.polygons, face.data.polygons)), "their faces are in different orders"
 
@@ -92,16 +91,6 @@ def adopt(face):
     for slot, material in enumerate(v1.data.materials):
         if slot != SKIN_SLOT:
             face.data.materials[slot] = material
-
-    # v1's neutral mouth is a picture on a skin-hugging patch.
-    placed = np.array(decal.matrix_basis)  # its place in v1: only this shift counts, its head-bone parent sits at rest
-    in_v1 = bm.get_co(decal) @ placed[:3, :3].T + placed[:3, 3]
-    decal.parent = None
-    decal.matrix_world = Matrix.Identity(4)
-    bm.set_co(decal, in_v1 * scale + shift)
-    print("HEAD mouth picture nearest y", round(float((in_v1 * scale + shift)[:, 1].min()), 4), "v2 face front", round(float(bm.get_co(face)[:, 1].min()), 4))
-    decal.name = decal.data.name = "accent_face_mouth"
-    bpy.context.scene.collection.objects.link(decal)
 
     armature = v1.parent
     bpy.data.objects.remove(v1)

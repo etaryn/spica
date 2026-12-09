@@ -22,7 +22,7 @@ ARM = bpy.data.objects["Armature"]
 SYMBOLS = sorted(face_parts.SYMBOLS)  # blush, tears and paleness: meshes the player shows per face (face.json)
 # Meshes that carry her face's keys (face_expr2.FOLLOWERS and the skin symbols, which are copies of her face).
 FACE_MESHES = ("Face", "face_outline", "accent_tattoo") + tuple(s for s in SYMBOLS if bpy.data.objects[s].data.shape_keys)
-DROP = ("accent_water", "accent_water_back", "accent_face_mouth", "mouth_outline")  # the symbols' water source, the retired drawn mouth and lip shell
+DROP = ("accent_water", "accent_water_back")  # the patches the tear symbols are copied from
 MOUTH = "N00_000_00_FaceMouth_00_FACE"  # the inside of her sculpted mouth (teeth, tongue): every face uses it
 BIG = {"hoodie": 2048, "top": 2048, "skirt": 2048, "parka": 2048, "denim": 2048, "hair_bob": 4096, "hair_ponytail": 2048, "Face": 2048}  # the bob at 4096: its strand detail was judged and approved at this size (2048 is about 0.6 mm a pixel there)
 SIZE = 1024

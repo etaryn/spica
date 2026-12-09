@@ -188,9 +188,9 @@ Ethan asks.
   choices in `DECISIONS.md`). Build from nothing: `sh assets/model_v2/build/run.sh`; every check:
   `sh assets/model_v2/build/run_rig_check.sh`; colours: `assets/model_v2/build/palette.py`. It needs
   v1's `spica-v1.blend`, `assets/model/tex/face/` and `assets/references/` (all git-ignored).
-- Her rest pose is the T-pose; `rig_poses.apply(arm, "arms_down")` is how she stands. Expressions:
-  `face_expr2.use(name)` is the current set of 32 (`expr2_defs.py`), `face_expr.use(name)` the
-  original 25. Render through `brow_over.render(scene)`, which puts her brows over her fringe.
+- Her rest pose is the T-pose; `rig_poses.apply(arm, "arms_down")` is how she stands. Faces:
+  `face_expr2.use(name)` switches to one of her 32 (or `rest`), each an upper and a mouth recipe on one
+  sculpted mouth (`face_recipes.py`, symbols in `face_symbols.py`). Render through `brow_over.render(scene)`, which puts her brows over her fringe.
 - Clips: `blender -b assets/model_v2/spica-v2.blend -P assets/model_v2/build/clips.py -- idle,walk,look_up,sit_edge`
   makes `spica-v2-clips.blend`; check: `checks/check_clips.py -- clip <names>`; stills: `sh assets/model_v2/build/run_sprites.sh`.
 - Reels: `sh assets/model_v2/build/run_reel.sh [reel.json]` renders an edit list (default `build/reel_poc.json`) to

@@ -1,18 +1,17 @@
 # Switches her face to one of her 32 faces (or "rest"), in any session with the built model: every key is zeroed,
-# the recipe's upper and mouth halves are set on her face and on what carries its keys, her sculpted mouth shows
-# with its painted lip line, and only the face's own symbols show.
+# the recipe's upper and mouth halves are set on her face and on what carries its keys, her sculpted mouth shows,
+# and only the face's own symbols show.
 #     import face_expr2; face_expr2.use("smirk")
 import bpy
 
 import face_parts
 import face_recipes
-import skin_paint
 
 NAMES = list(face_recipes.RECIPES)
 MOUTH = "N00_000_00_FaceMouth_00_FACE"
 FOLLOWERS = ("face_outline", "accent_tattoo")  # meshes that carry her face's keys
 IRIS_SLOT = 1
-RETIRED = ("accent_face_mouth", "mouth_outline", "accent_water", "accent_water_back")  # drawn mouth, lip shell, water source
+WATER_SOURCES = ("accent_water", "accent_water_back")  # the patches the tear symbols are copied from
 
 
 def set_iris(value):
@@ -36,13 +35,8 @@ def use(name):
         if ob is not None and ob.data.shape_keys:
             set_keys(ob, want)
     face.material_slots[0].material = bpy.data.materials[MOUTH]
-    skin_paint.show_lip(True)
-    nodes = bpy.data.materials["face_skin"].node_tree.nodes
-    if "overlay_k" in nodes:
-        nodes["overlay_k"].inputs[1].default_value = 0.0
-    for retired in RETIRED:
-        if retired in bpy.data.objects:
-            bpy.data.objects[retired].hide_render = True
+    for source in WATER_SOURCES:
+        bpy.data.objects[source].hide_render = True
     for symbol in face_parts.SYMBOLS:
         ob = bpy.data.objects.get(symbol)  # missing only while the build has not made them yet
         if ob is not None:

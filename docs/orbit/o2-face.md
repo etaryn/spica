@@ -1,6 +1,6 @@
 # Orbit O2: her face, built the way Kyndred builds faces
 
-Design doc, 2026-12-09. Status: settled with Ethan (2026-12-09). The plan for F2-F6 is written after the F1 gate, since F1 decides the mouth.
+Design doc, 2026-12-09. Status: built 2026-12-09 (F1-F6, plan `docs/superpowers/plans/2026-12-09-o2-face.md`); Ethan's marks on the F4 sheets and a replacement for tongue_focus are open.
 
 ## Intent
 

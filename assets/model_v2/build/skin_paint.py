@@ -17,10 +17,14 @@ CORNER_THICK = 0.0105  # the stroke at its corners (1.7 times VRoid's 12.5 px)
 CORNER = 0.12  # how much of each end, as a share of the half width, takes the corner colour
 HIGHLIGHT = (0.009, 0.0026, 0.0085)  # the lower-lip highlight: half width, half height, drop below the seam (UV units)
 EDGE = 1.2  # anti-aliasing, in texture pixels: her colours are flat, only the edge blends
-CHEEKS = [(0.332, 0.355, 0.070, 0.045), (0.668, 0.355, 0.070, 0.045)]  # centre u, v, radius u, v (UV units)
+# Rin-like (Ethan, 2026-12-10): high under her lower lashes, centred toward the side of her face, fading out at the inner
+# corner of each eye (measured on a flat render, within 2 px).
+CHEEKS = [(0.217, 0.405, 0.201, 0.053), (0.783, 0.405, 0.201, 0.053)]  # centre u, v, radius u, v (UV units)
 NOSE = (0.5, 0.350, 0.020, 0.011)
-BLUSH_ALPHA = 0.35  # how much of the blush colour covers her skin
-BLUSH_SOFT = 0  # the share of the radius the patch fades over; 0 is a flat patch with a clean edge, her art's rule
+BLUSH_ALPHA = 0.54  # how much of the blush colour covers her skin where the fade peaks
+# The share of the radius the patch fades over; 0 is a flat patch with a clean edge. Over 1 the fade never reaches full
+# strength, so the pink thins out gently from the middle (its peak is BLUSH_ALPHA x the smoothstep at 1 / BLUSH_SOFT).
+BLUSH_SOFT = 1.6
 
 
 def hex_rgb(h):

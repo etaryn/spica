@@ -22,7 +22,7 @@ WHITE_MAT = "N00_000_00_EyeWhite_00_EYE.001"
 SUPER = 4  # supersampling: flat colours, clean edges
 
 # The iris as grey values her ramp turns blue (0 navy, 0.5 blue, 1 cyan), in units of the iris radius, y down.
-IRIS_TOP, IRIS_MID, IRIS_GLOW, IRIS_PUPIL, IRIS_RIM = 0.20, 0.45, 0.88, 0.05, 0.10
+IRIS_TOP, IRIS_MID, IRIS_GLOW, IRIS_PUPIL, IRIS_RIM = 0.10, 0.34, 0.80, 0.05, 0.10  # option C, darker (Ethan, 2026-12-10)
 TOP_EDGE = -0.30  # where the dark top band ends
 GLOW = (0.0, 0.66, 0.80, 0.44)  # centre x, centre y, radius x, radius y
 PUPIL = (0.0, 0.02, 0.26, 0.36)

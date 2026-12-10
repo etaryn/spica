@@ -16,6 +16,25 @@
     "avertOnUtterance": 0.45,
     "blinkOnLargeSaccade": 0.25
   },
-  "emotion": { "blendTime": 0.4, "speakingDuck": 0.35 },
-  "mockMouth": { "syllableRate": 4.2, "pauseChance": 0.16 }
+  "emotion": {
+    "blendTime": 0.4,
+    "speakingDuck": 0.35
+  },
+  "intensity": 0.8,
+  "beats": {
+    "hold": 2.4,
+    "blend": 0.1,
+    "pools": {
+      "happy": ["smile_1", "zito_joy"],
+      "excited": ["kirakira", "smile_3"],
+      "surprised": ["surprised_1", "kyoton"],
+      "flustered": ["cheeks", "shy_3"],
+      "relaxed": ["nagomi_1", "nagomi_2"],
+      "angry": ["boo"]
+    }
+  },
+  "mockMouth": {
+    "syllableRate": 4.2,
+    "pauseChance": 0.16
+  }
 }

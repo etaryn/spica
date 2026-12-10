@@ -1,0 +1,24 @@
+# The reels' beat rule against the fixture the player's tests read, so a reel and the player play the same beats.
+# No Blender: python -I assets/model_v2/build/checks/check_beats.py
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE))
+import face_beats
+
+config = face_beats.load_config()
+fixture = json.loads((face_beats.PLAYER / "beats.fixture.json").read_text())
+assert face_beats.schedule(config, fixture["cues"]) == fixture["schedule"], face_beats.schedule(config, fixture["cues"])
+b = face_beats.Beats(config)
+first = b.set(0, "relaxed")
+assert first["face"] == "nagomi_1" and b.set(1, "relaxed") is first
+b.set(2, "sad")
+assert b.beat is None and b.set(3, "relaxed")["face"] == "nagomi_2"
+b = face_beats.Beats(config, lambda face: face != "smile_1")  # a face still empty is skipped
+assert b.set(0, "happy")["face"] == "zito_joy"
+b.set(1, "sad")
+assert b.set(2, "happy")["face"] == "zito_joy"
+assert face_beats.Beats(config, lambda face: False).set(0, "happy") is None
+print("BEATS passed")

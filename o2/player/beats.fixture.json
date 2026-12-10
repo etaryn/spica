@@ -1,0 +1,32 @@
+{
+  "cues": [
+    [0, "happy"],
+    [1, "happy"],
+    [3, "excited"],
+    [4, "happy"],
+    [5, "sad"],
+    [10, "neutral"],
+    [12, "happy"]
+  ],
+  "schedule": [
+    [0, 2.4, "smile_1"],
+    [3, 4, "kirakira"],
+    [4, 5, "zito_joy"],
+    [12, 14.4, "smile_1"]
+  ],
+  "frames": {
+    "fps": 30,
+    "cues": [
+      [0, "happy", 1],
+      [4, "sad", 0.5]
+    ],
+    "accents": [[6, "hau_joy", 1]],
+    "at": {
+      "60": { "smile_1": 1 },
+      "90": { "happy": 1 },
+      "150": { "sad": 0.5, "neutral": 0.5 },
+      "190": { "hau_joy": 1 },
+      "240": { "sad": 0.5, "neutral": 0.5 }
+    }
+  }
+}

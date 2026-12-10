@@ -228,7 +228,7 @@ def main():
     skin_paint.paint(face)
     eye_paint.paint()
     add_eye_patch(face, bpy.data.objects["Armature"])
-    face_expr2.use("rest")
+    face_expr2.use("neutral")
     print("EXPR keys", len(face.data.shape_keys.key_blocks))
     bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / "spica-v2.blend"))
 

@@ -45,10 +45,10 @@ def tattoo_gap():
     return max(kd.find(c)[2] for c in t.tolist())
 
 
-face_expr2.use("rest")
+face_expr2.use("neutral")
 bpy.context.view_layer.update()
 rest = tattoo_gap()
-for expression in ("pout", "laugh"):
+for expression in ("boo", "smile_3"):
     face_expr2.use(expression)
     rp.apply(arm, "head_turn")
     bpy.context.view_layer.update()
@@ -56,5 +56,5 @@ for expression in ("pout", "laugh"):
 rp.reset(arm)
 for name in face_expr2.NAMES:
     face_expr2.use(name)
-face_expr2.use("rest")
+face_expr2.use("neutral")
 print("EXPRESSIONS passed")

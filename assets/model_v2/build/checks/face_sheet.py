@@ -1,6 +1,6 @@
 # Renders her face for review: named faces at a face crop, an eye crop or a mouth crop, after repainting her face
 # with any painter settings overridden (to show options side by side). Read-only on the .blend.
-# Args after --: <output dir> [faces=rest,soft_smile] [crop=face|eyes|mouth] [paint=none] [set=module.NAME=value ...]
+# Args after --: <output dir> [faces=neutral,happy] [crop=face|eyes|mouth] [paint=none] [set=module.NAME=value ...]
 #   e.g. set=eye_paint.LASH_DROP=50 set=skin_paint.BLUSH_ALPHA=0.6 set=blush_shape.SOFT=1.0 set=palette.BLUSH=F5A0A8
 import ast
 import math
@@ -61,7 +61,7 @@ cam.rotation_euler = (math.radians(90), 0, 0)
 sc.collection.objects.link(cam)
 sc.camera = cam
 
-names = opt.get("faces", "rest").split(",")
+names = opt.get("faces", "neutral").split(",")
 for name in names:
     face_expr2.use(name)
     sc.render.filepath = str(out / ("%s.png" % name))

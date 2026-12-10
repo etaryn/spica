@@ -124,7 +124,7 @@ def main():
         skin_symbol(name, file, strength)
     for name, file in EYES.items():
         eye_symbol(name, file)
-    face_expr2.use("rest")
+    face_expr2.use("neutral")
     bpy.ops.wm.save_mainfile()
 
 

@@ -18,7 +18,7 @@
   },
   "emotion": {
     "blendTime": 0.4,
-    "speakingDuck": 0.35
+    "speakingMouth": 0
   },
   "intensity": 0.8,
   "beats": {
@@ -31,6 +31,78 @@
       "flustered": ["cheeks", "shy_3"],
       "relaxed": ["nagomi_1", "nagomi_2"],
       "angry": ["boo"]
+    }
+  },
+  "pulse": {
+    "damping": 0.7
+  },
+  "reactions": {
+    "least": 0.4,
+    "after": 0.6,
+    "faces": {
+      "laugh": "hau_joy",
+      "giggle": "smile_3",
+      "chuckle": "zito_joy",
+      "snort": "zito_joy",
+      "delight": "kirakira",
+      "smug": "doya_1",
+      "shy": "cheeks",
+      "curious": "kyoton",
+      "gasp": "kyoton",
+      "startle": "surprised_1",
+      "pout": "boo"
+    }
+  },
+  "visemes": {
+    "sil": {},
+    "PP": {},
+    "FF": {
+      "ih": 0.4,
+      "aa": 0.1
+    },
+    "TH": {
+      "aa": 0.35,
+      "oh": 0.15
+    },
+    "DD": {
+      "ih": 0.6,
+      "aa": 0.3
+    },
+    "kk": {
+      "aa": 0.55,
+      "ih": 0.35
+    },
+    "CH": {
+      "ih": 0.6,
+      "ou": 0.4
+    },
+    "SS": {
+      "ih": 0.8
+    },
+    "nn": {
+      "ih": 0.6,
+      "aa": 0.25
+    },
+    "RR": {
+      "ou": 0.4,
+      "ih": 0.3
+    },
+    "aa": {
+      "aa": 1
+    },
+    "E": {
+      "ee": 1
+    },
+    "ih": {
+      "ih": 0.9,
+      "aa": 0.15
+    },
+    "oh": {
+      "oh": 0.9,
+      "aa": 0.15
+    },
+    "ou": {
+      "ou": 1
     }
   },
   "mockMouth": {

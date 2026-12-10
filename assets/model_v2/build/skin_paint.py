@@ -1,8 +1,7 @@
 # Paints on her face skin what VRoid's face texture carries there, in her own flat colours:
 # - Her closed-mouth line, along the seam where her lips meet, so every mouth shape bends it and an open mouth splits
-#   it onto both lips (AvatarSample_D's Face_00_SKIN: an orange-brown stroke across the lip seam, about 105 px wide and
-#   9-10 px thick on its 1024 texture, thicker and darker at the corners, a pale highlight below on the lower lip).
-#   Her face has VRoid's UV layout, so the stroke is traced along her own seam in that space.
+#   it onto both lips (placed as AvatarSample_D's Face_00_SKIN paints it, styled as Kyndred's Rin draws hers: dark
+#   corners tapering to a faint middle). Her face has VRoid's UV layout, so the stroke is traced along her own seam.
 # - Her blush: where AvatarSample_D's cheeks are pink (a soft patch under each eye, wider than tall), at the strength
 #   of Kyndred's Rin, whose cheeks and nose are clearly pink. VRoid's own blush is about as faint as hers was.
 #     import skin_paint; skin_paint.paint(bpy.data.objects["Face"])
@@ -13,10 +12,17 @@ import blush_shape
 import palette as pal
 
 SIZE = 2048  # texture pixels; twice the skin's, so the stroke's edge stays clean in a face close-up
-THICK = 0.0080  # the stroke at its middle, in UV units: 1.7 times VRoid's 9.5 px of 1024, which read faint on her (Ethan)
-CORNER_THICK = 0.0105  # the stroke at its corners (1.7 times VRoid's 12.5 px)
-CORNER = 0.12  # how much of each end, as a share of the half width, takes the corner colour
+# Kyndred's Rin, measured on a close capture: her line is dark maroon and thickest at the corners (5% of its width),
+# thins to 2% and fades to a faint rose towards the middle, and has no highlight below. Along the line, s is 0 at
+# the middle and 1 at a corner; the colour runs LIP_LINE to LIP_CORNER over DARKEN and the cover MID_ALPHA to full
+# over FADE (shares of the half width, smoothstepped), and the thickness follows the colour.
+THICK = 0.0036  # the stroke at its middle, in UV units
+CORNER_THICK = 0.0085  # the stroke at its corners
+MID_ALPHA = 0.3  # how much of the line colour covers her skin at the very middle
+FADE = (0.2, 0.6)
+DARKEN = (0.55, 0.95)
 HIGHLIGHT = (0.009, 0.0026, 0.0085)  # the lower-lip highlight: half width, half height, drop below the seam (UV units)
+HIGHLIGHT_ALPHA = 0.0  # Rin has none
 EDGE = 1.2  # anti-aliasing, in texture pixels: her colours are flat, only the edge blends
 BLUSH_ALPHA = 0.54  # how much of the blush colour covers her skin where the fade would peak (where and how: blush_shape.py)
 
@@ -25,6 +31,11 @@ def hex_rgb(h):
     """sRGB hex to linear floats, as Blender stores pixels."""
     c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def smoothstep(lo, hi, x):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def seam_segments(face):
@@ -76,16 +87,16 @@ def paint_lip(face, highlight=True):
     ys, xs = np.mgrid[y0:y1, x0:x1]
     px = np.stack([(xs.ravel() + 0.5) / SIZE, (ys.ravel() + 0.5) / SIZE], 1)
     s = np.clip(np.abs(px[:, 0] - cx) / half, 0, 1)  # 0 at the middle, 1 at a corner
-    corner = s > 1 - CORNER
-    width = np.where(corner, CORNER_THICK, THICK) / 2
+    dark = smoothstep(*DARKEN, s)
+    width = (THICK + (CORNER_THICK - THICK) * dark) / 2
     d = distance(px, segs)
-    a_line = np.clip((width - d) * SIZE / EDGE + 0.5, 0, 1)
-    colour = np.where(corner[:, None], hex_rgb(pal.LIP_CORNER), hex_rgb(pal.LIP_LINE))
+    a_line = np.clip((width - d) * SIZE / EDGE + 0.5, 0, 1) * (MID_ALPHA + (1 - MID_ALPHA) * smoothstep(*FADE, s))
+    colour = hex_rgb(pal.LIP_LINE) * (1 - dark[:, None]) + hex_rgb(pal.LIP_CORNER) * dark[:, None]
     rgba = np.zeros((len(px), 4))
-    if highlight:
+    if highlight and HIGHLIGHT_ALPHA > 0:
         hx, hy, drop = HIGHLIGHT
         e = np.sqrt(((px[:, 0] - cx) / hx) ** 2 + ((px[:, 1] - (cy - drop)) / hy) ** 2)
-        a_hl = np.clip((1 - e) * hy * SIZE / EDGE + 0.5, 0, 1)
+        a_hl = np.clip((1 - e) * hy * SIZE / EDGE + 0.5, 0, 1) * HIGHLIGHT_ALPHA
         rgba[:, :3] = hex_rgb(pal.LIP_HIGHLIGHT)
         rgba[:, 3] = a_hl
     rgba[:, :3] = rgba[:, :3] * (1 - a_line[:, None]) + colour * a_line[:, None]

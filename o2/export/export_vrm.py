@@ -30,13 +30,13 @@ SIZE = 1024
 # with its neighbours this many times before baking, the valleys stay and the speckle goes.
 FOLD_SMOOTH = 40
 
-# The VRM presets as key -> percent: vowels and blinks from her VRoid face keys, the five emotions from her recipes.
+# The VRM presets as key -> percent: blinks from her VRoid face keys, vowels and the five emotions from her recipes.
 # look_* turn her eyes through her own Gaze keys (20 degrees at 100): her eye bones sit on the iris, so a bone turn
 # would barely move it.
 GAZE_DEGREES = 20
 PRESETS = {
     "lookLeft": {"Gaze_L": 100}, "lookRight": {"Gaze_R": 100}, "lookUp": {"Gaze_Up": 100}, "lookDown": {"Gaze_Down": 100},
-    "aa": {"Fcl_MTH_A": 100}, "ih": {"Fcl_MTH_I": 100}, "ou": {"Fcl_MTH_U": 100}, "ee": {"Fcl_MTH_E": 100}, "oh": {"Fcl_MTH_O": 100},
+    **face_recipes.VISEMES,
     "blink": {"Fcl_EYE_Close": 100}, "blink_left": {"Fcl_EYE_Close_L": 100}, "blink_right": {"Fcl_EYE_Close_R": 100},
     **{name: {**r["upper"], **r["mouth"]} for name, r in face_recipes.PRESETS.items()},
 }

@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import base_mesh as bm
 import face_expr2
 import eye_paint
+import mouth_paint
 import skin_paint
 import rig
 import v1_face as vf
@@ -216,6 +217,7 @@ def main():
         bpy.data.objects.remove(armature)
     mouth = bring_materials()
     assert mouth.name == face_expr2.MOUTH, "a material of that name was already in the file: " + mouth.name
+    mouth_paint.paint(mouth, face)
     skin_paint.paint(face)
     eye_paint.paint()
     add_water(face, bpy.data.objects["Armature"])

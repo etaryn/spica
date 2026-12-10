@@ -44,6 +44,28 @@ RECIPES = {
     'practising_smile': {'upper': {'Fcl_EYE_Close': 20}, 'mouth': {'Mouth_I': 70, 'Mouth_E': 60, 'Mouth_O': 15, 'mouthSmile2_L': 60, 'mouthSmile2_R': 30}},
 }
 
+# Her talking mouths, the VRM vowels the player lip-syncs with: each a mix of her VRoid mouth keys fitted to the
+# outline of Kyndred's Rin's mouth on a close capture (widths relative to each one's closed line, heights in nose-to-chin
+# units), teeth hidden as Rin shows none. Rin's "u" was not captured: it is her "o" shrunk to 0.7.
+VISEMES = {
+    "aa": {"Fcl_MTH_A": 34, "Fcl_MTH_Up": 3, "Fcl_MTH_Joy": 39, "Fcl_MTH_Surprised": 21, "Teeth_Hide": 100},
+    "ih": {"Fcl_MTH_O": 12, "Fcl_MTH_U": 3, "Teeth_Hide": 100},
+    "ou": {"Fcl_MTH_A": 11, "Fcl_MTH_U": 64, "Fcl_MTH_O": 15, "Teeth_Hide": 100},
+    "ee": {"Fcl_MTH_O": 25, "Fcl_MTH_Joy": 26, "Teeth_Hide": 100},
+    "oh": {"Fcl_MTH_A": 23, "Fcl_MTH_U": 41, "Fcl_MTH_O": 32, "Teeth_Hide": 100},
+}
+
+# Her closed mouths for the faces to build on, fitted the same way (lips kept together, teeth hidden) and picked by
+# Ethan: the smile follows the curve of Rin's captured closed mouth, the pout is a small ^ at 80% of her width. No key
+# mix makes an ω cat mouth, so she has none.
+MOUTHS = {
+    "rest": {"Fcl_MTH_Close": 100},
+    "smile": {"Fcl_MTH_Close": 100, "mouthSmile": 34, "mouthLowerDownLeft": 8, "mouthLowerDownRight": 8, "mouthFunnel": 3,
+              "Teeth_Hide": 100},
+    "pout": {"Fcl_MTH_Close": 100, "Fcl_MTH_Small": 32, "mouthFrown": 71, "mouthLowerDownLeft": 4, "mouthLowerDownRight": 4,
+             "Teeth_Hide": 100},
+}
+
 PRESETS = {  # the VRM presets, for viewers that only read those
     "happy": {"upper": RECIPES["soft_smile"]["upper"], "mouth": {"Fcl_MTH_Joy": 100}},
     "angry": RECIPES["annoyed"],

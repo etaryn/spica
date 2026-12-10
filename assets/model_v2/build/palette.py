@@ -1,10 +1,16 @@
 # Every colour on v2, taken from the character brief's midnight-noir table, as sRGB hex.
 SKIN = "F8E5DC"
 SKIN_SHADE = "EBC6BD"
-# Her painted lip line: a darker brown than VRoid's AvatarSample_D orange, which read faint on her (Ethan's pick, C).
-LIP_LINE = "B45A48"
-LIP_CORNER = "8E3A34"
+# Her painted lip line, Rin's colours: a faint rose middle darkening to maroon corners (Ethan's pick A, 2026-12-10).
+LIP_LINE = "B97B7C"
+LIP_CORNER = "643A37"
 LIP_HIGHLIGHT = "FFF8F5"
+# Inside her open mouth, Rin's colours sampled top to bottom: dark maroon under the upper lip, coral red, a light
+# coral tongue; teeth white where a face shows them (mouth_paint.py).
+MOUTH_DEEP = "3E1A1A"
+MOUTH_INSIDE = "D16058"
+MOUTH_TONGUE = "DC9788"
+MOUTH_TEETH = "FFFFFF"
 LASH_SHADOW = "B9B6D3"  # the shadow her upper lashes throw on her eye whites: a cool lavender grey
 BLUSH = "F59AA0"  # her cheeks and nose
 OUTLINE = "02051A"

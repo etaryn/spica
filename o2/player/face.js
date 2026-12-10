@@ -46,6 +46,7 @@ export function createFace({ config, faces, random }) {
   let blend = E.blendTime; // seconds the change under way fades over
   let speaking = false;
   const layers = new Map([["neutral", 1]]); // face name -> weight, each fading toward its target
+  let shown = layers; // the same weights scaled to add to one, as she shows them
 
   let clock = 0;
   let nextBlink = between(B.intervalRange);
@@ -94,7 +95,7 @@ export function createFace({ config, faces, random }) {
     // every face still showing counts, so a blink in a fade never pushes her lids past shut, and none lands while a
     // face with symbols over her eyes is over half on
     let shut = 0;
-    for (const [name, w] of layers) {
+    for (const [name, w] of shown) {
       if (faces[name].symbol && w > 0.5) return 0;
       shut += w * faces[name].closure;
     }
@@ -167,6 +168,11 @@ export function createFace({ config, faces, random }) {
         else layers.set(name, next);
       }
 
+      // every target adds to one, but layers fading at one rate over different distances don't on the way: scaled
+      // back to one, her closed mouths stay closed through a fade between two intensities
+      const total = [...layers.values()].reduce((a, b) => a + b, 0);
+      shown = new Map([...layers].map(([name, w]) => [name, w / total]));
+
       if (clock >= nextBlink) blinkNow();
       while (blinks.length && clock - blinks[0].at > B.blinkDuration) blinks.shift();
       holdLeft -= dt;
@@ -179,7 +185,7 @@ export function createFace({ config, faces, random }) {
       );
       const weights = { blink: blinkWeight() };
       let mouths = 0;
-      for (const [name, w] of layers) {
+      for (const [name, w] of shown) {
         weights[faces[name].upper] = w;
         if (!speaking) weights[faces[name].mouth] = w;
         else if (accent && name === accent.face)

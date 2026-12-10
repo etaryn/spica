@@ -89,5 +89,8 @@ def frame_weights(config, cues, accents, fps, frames, playable=lambda face: True
                 layers.pop(name, None)
             else:
                 layers[name] = nxt
-        out.append(dict(layers))
+        # every target adds to one, but layers fading at one rate over different distances don't on the way: scaled
+        # back to one, her closed mouths stay closed through a fade between two intensities
+        total = sum(layers.values())
+        out.append({name: w / total for name, w in layers.items()})
     return out

@@ -192,6 +192,33 @@ test("a new emotion with no pool fades in over 0.4 s", () => {
   assert.equal(steps(f, 0.4).weights.face_sad, 1);
 });
 
+test("her lips stay closed through a fade between two intensities", () => {
+  const f = start();
+  const closed = (w) => Object.values(faces).reduce((sum, x) => sum + (w[x.mouth] ?? 0), 0);
+  for (const [from, to] of [
+    [
+      ["happy", 0.8],
+      ["sad", 1],
+    ],
+    [
+      ["sad", 0.3],
+      ["relaxed", 0.9],
+    ],
+    [
+      ["happy", 1],
+      ["sad", 0.5],
+    ],
+  ]) {
+    f.setEmotion(...from);
+    steps(f, 3);
+    f.setEmotion(...to);
+    for (let i = 0; i < 30; i++) {
+      const w = closed(f.step(1 / 30).weights);
+      assert.ok(Math.abs(w - 1) < 1e-9, `${from} -> ${to}: mouths add to ${w}`);
+    }
+  }
+});
+
 test("closure plus blink never passes shut, and no blink lands under hau", () => {
   const f = createFace({ config, faces, random: seeded(7) });
   const pick = seeded(8);

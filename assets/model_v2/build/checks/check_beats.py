@@ -31,4 +31,9 @@ for frame, want in f["at"].items():
 out = face_beats.frame_weights(config, [(0, "happy", 1)], [(1, "hau_joy", 1)], 30, 60, lambda face: False)
 assert out[20] == {"happy": 1.0, "neutral": 0.0} or out[20] == {"happy": 1.0}, out[20]
 assert out[45].get("hau_joy", 0) == 0 and out[45]["happy"] == 1.0, out[45]
+# her lips stay closed through a fade between two intensities: the faces' weights add to one on every frame
+for a_, b_ in ((("happy", 0.8), ("sad", 1.0)), (("sad", 0.3), ("angry", 0.9)), (("happy", 1.0), ("sad", 0.5))):
+    out = face_beats.frame_weights(config, [(0, *a_), (2, *b_)], [], 24, 96, lambda face: False)
+    for i, w in enumerate(out):
+        assert abs(sum(w.values()) - 1) < 1e-9, (a_, b_, i, w)
 print("BEATS passed")

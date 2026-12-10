@@ -12,6 +12,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import face_recipes  # noqa: E402
 import reel_edit as re_
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -52,7 +53,7 @@ def check_manifest():
     names = sorted(c["name"] for c in live["clips"])
     assert names == ["idle", "look_up", "sit_edge", "walk"], names
     assert {c["name"]: c["loops"] for c in live["clips"]} == {"idle": True, "look_up": False, "sit_edge": True, "walk": True}
-    assert len(live["faces"]) == 32 and live["framings"] == ["full", "waist", "face", "stage"] and live["fps"] == 24
+    assert live["emotions"] == list(face_recipes.EMOTIONS) and len(live["named"]) == 16 and live["framings"] == ["full", "waist", "face", "stage"] and live["fps"] == 24
     print("MANIFEST checked", names)
 
 
@@ -125,7 +126,7 @@ def check_wrap(scratch):
     """A loop running past its clip comes back to the clip's first frame; a one-shot holds its last. Small renders, so it is quick."""
     import reel
 
-    shot = lambda clip, start, frames: {"clip": clip, "start": start, "frames": frames, "face": "observing", "azimuth": -32, "elevation": 0, "framing": "full", "x": 0.5}
+    shot = lambda clip, start, frames: {"clip": clip, "start": start, "frames": frames, "emotion": "neutral", "intensity": 0.8, "azimuth": -32, "elevation": 0, "framing": "full", "x": 0.5}
     edit = {"width": 270, "height": 480, "shots": [shot("walk", 94, 4), shot("walk", 1, 1), shot("look_up", 46, 3), shot("look_up", 47, 1)]}  # walk: idle moves too little to tell its frames apart
     reel.render(edit, scratch)
     d = lambda n, f: scratch / ("shot-%02d" % n) / ("%04d.png" % f)
@@ -253,7 +254,7 @@ def check_feed(scratch):
         image.filepath_raw, image.file_format = str(scratch / "shot-01" / ("%04d.png" % k)), "PNG"
         image.save()
         bpy.data.images.remove(image)
-    edit = {"width": 270, "height": 480, "frames": 150, "faces": [[1, "observing"]], "swipes": [50, 100], "feed": [{"file": str(v1), "offset": 1.0}, {"file": str(v2)}, {"file": str(v3)}]}
+    edit = {"width": 270, "height": 480, "frames": 150, "emotions": [[1, "neutral"]], "swipes": [50, 100], "feed": [{"file": str(v1), "offset": 1.0}, {"file": str(v2)}, {"file": str(v3)}]}
     for change, words in ((lambda e: e["feed"][1].update(file=str(silent)), "feed video 2: silent24.mp4 has no sound"), (lambda e: e["feed"][0].update(offset=3.0), "feed video 1: ramp30.mp4 is too short")):
         broken = json.loads(json.dumps(edit))
         change(broken)
@@ -310,7 +311,7 @@ def check_feed_first(scratch):
     folder, out = scratch / "scroll_test", scratch / "frames"  # named as a built reel motion, so without the check reel.py would render
     folder.mkdir(parents=True, exist_ok=True)
     silent = test_video(scratch / "silent.mp4", 24, 48, (0, 0, 1), (0, 0, 1), False)
-    (folder / "reel.json").write_text(json.dumps({"width": 270, "height": 480, "frames": 2, "faces": [[1, "observing"]], "feed": [{"file": str(silent)}], "swipes": []}), newline="\n")
+    (folder / "reel.json").write_text(json.dumps({"width": 270, "height": 480, "frames": 2, "emotions": [[1, "neutral"]], "feed": [{"file": str(silent)}], "swipes": []}), newline="\n")
     for old in out.glob("shot-*/*.png"):
         old.unlink()
     try:

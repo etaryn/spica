@@ -131,7 +131,7 @@ def build_scroll(scene, edit, frames, root=re_.ROOT):
     """A scroll reel in the Sequencer: the feed on channels 1..n (the next video above the one it pushes out), her on n + 1, each video's sound above her.
     Every strip has a channel of its own, since a strip made over another is moved aside by Blender. All the videos are retimed before any sound is added:
     in Blender 5.2 a sound strip made first hands its retiming keys to the next video's, and writing to them crashes."""
-    re_.validate_scroll(edit, json.loads(MANIFEST.read_text())["faces"], root)
+    re_.validate_scroll(edit, json.loads(MANIFEST.read_text()), root)
     check_feed(edit, root)
     W, H = edit["width"], edit["height"]
     strips = setup(scene, W, H)

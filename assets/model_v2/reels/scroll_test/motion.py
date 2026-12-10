@@ -45,14 +45,14 @@ def looks(edit):
 
 
 def react(name, frame):
-    """Her body's part of an expression, at full strength, by bone."""
-    if name == "laugh":
+    """Her body's part of an emotion or accent, at full strength, by bone (an accent's body moves even while its face is still empty)."""
+    if name == "hau_joy":
         return {c.UPPER_CHEST: c.turn("X", 2.5 * math.sin(math.tau * frame / 7)), c.HEAD: c.turn("X", -5)}  # shoulders shake, head tips back
-    if name == "curious":
+    if name == "kyoton":
         return {c.UPPER_CHEST: c.turn("X", 4), c.HEAD: c.turn("Y", 8)}  # leans in, head tilted
-    if name == "startled":
+    if name == "surprised":
         return {c.UPPER_CHEST: c.turn("X", -5), c.HEAD: c.turn("X", -4)}  # pulls back
-    if name == "soft_smile":
+    if name == "relaxed":
         return {c.HEAD: c.turn("Y", -6)}
     return {}
 
@@ -62,8 +62,9 @@ def motion(arm, frame, edit):
     look = max([window(frame, *w) for w in looks(edit)], default=0.0)
     extra = {bone: c.turn("Z", degrees * look) for bone, degrees in LOOK.items()}
     extra[c.HEAD] = c.turn("X", LOOK_UP * look) @ extra[c.HEAD]
-    faces = edit["faces"]
-    for (start, name), end in zip(faces, [f for f, _ in faces[1:]] + [edit["frames"] + 1]):
+    spans = [(start, end, name) for (start, name, *_), end in zip(edit["emotions"], [f for f, *_ in edit["emotions"][1:]] + [edit["frames"] + 1])]
+    spans += [(start, start + frames, name) for start, name, frames in edit.get("accents", [])]
+    for start, end, name in spans:
         weight = window(frame, start, start + FADE, end - FADE, end) * (1 - look)
         for bone, q in react(name, frame).items():
             extra[bone] = Quaternion().slerp(q, weight) @ extra.get(bone, Quaternion())

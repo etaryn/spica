@@ -9,7 +9,7 @@ F_WALK=97
 F_LOOK=48
 F_SIT=97
 LIST=""
-for face in observing curious soft_smile; do
+for face in neutral happy relaxed; do
   LIST="$LIST,idle:$F_IDLE:$face,walk:$F_WALK:$face,look_up:$F_LOOK:$face,sit_edge:$F_SIT:$face"
 done
 "$B" -b "$F" --python-exit-code 1 -P "$ROOT/build/sprites.py" -- sprites "$OUT" "${LIST#,}" 2>&1 | grep -E "^Error|Traceback"

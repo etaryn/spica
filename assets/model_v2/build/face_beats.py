@@ -45,3 +45,49 @@ def schedule(config, cues, playable=lambda face: True):
         if after is not None:
             out.append([after["start"], after["end"], after["face"]])
     return [[round(s, 4), round(e, 4), f] for s, e, f in out]
+
+
+def frame_weights(config, cues, accents, fps, frames, playable=lambda face: True):
+    """Her face frame by frame, {face: weight}, as the player's alive layer blends it, without blinks, darts or a
+    mouth: cues [(second, emotion, intensity)], accents [(second, face, seconds)]. Frame i is the player's state after
+    i + 1 steps of 1 / fps, with the cues due by i / fps already given, as the player's tests step it. A face that
+    can't play (a named face still empty) is skipped, as an accent or a beat."""
+    E, BT = config["emotion"]["blendTime"], config["beats"]["blend"]
+    beats, cues, accents = Beats(config, playable), sorted(map(tuple, cues)), sorted(map(tuple, accents))
+    layers, emotion, intensity, blend, top, accent = {"neutral": 1.0}, "neutral", 1.0, E, None, None
+    out, dt = [], 1 / fps
+    for i in range(frames):
+        now = i / fps
+        while cues and cues[0][0] <= now + 1e-9:
+            _, name, amount = cues.pop(0)
+            intensity = min(1.0, max(0.0, amount))
+            if name != emotion:
+                emotion = name
+                if beats.set(now, name) is None:
+                    blend = E
+        while accents and accents[0][0] <= now + 1e-9:
+            _, face, seconds = accents.pop(0)
+            if playable(face):
+                accent = (face, now + seconds)
+        clock = now + dt  # the player's clock steps before it reads
+        b = beats.beat
+        face = accent[0] if accent and clock < accent[1] else (b["face"] if b and clock < b["end"] else None)
+        if face != top:
+            if face is not None or top is not None:
+                blend = BT  # a beat or accent comes or goes quickly
+            top = face
+        if face is not None and accent and face == accent[0]:
+            want = {face: 1.0}
+        else:
+            shown = face or emotion
+            want = {"neutral": 1.0} if shown == "neutral" else {shown: intensity, "neutral": 1 - intensity}
+        rate = dt / blend
+        for name in set(layers) | set(want):
+            goal, w = want.get(name, 0.0), layers.get(name, 0.0)
+            nxt = min(goal, w + rate) if w < goal else max(goal, w - rate)
+            if nxt == 0 and name not in want:
+                layers.pop(name, None)
+            else:
+                layers[name] = nxt
+        out.append(dict(layers))
+    return out

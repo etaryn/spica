@@ -4,8 +4,12 @@ import json
 import numbers
 from pathlib import Path
 
+import face_beats
+
 ROOT = Path(__file__).resolve().parents[3]  # the repo: build, model_v2, assets, repo
-FIELDS = ("clip", "start", "frames", "face", "azimuth", "elevation", "framing", "x")
+FIELDS = ("clip", "start", "frames", "emotion", "intensity", "azimuth", "elevation", "framing", "x")
+OPTIONAL = ("background", "emotions", "accents")  # the compositor's field, and a scroll reel's timeline
+INTENSITY = face_beats.load_config()["intensity"]  # an emotion with none given, as the player's
 RANGES = {"azimuth": (-180, 180), "elevation": (-30, 30), "x": (0, 1)}
 SWIPE_FRAMES = 8  # a swipe's scroll, a third of a second
 SWIPE_GAP = 48  # frames between swipes and from either end of the reel: one gesture, wind-up to arm down, is about 36
@@ -32,6 +36,10 @@ def is_number(v):
     return isinstance(v, numbers.Real) and not isinstance(v, bool)
 
 
+def is_fraction(v):
+    return is_number(v) and 0 <= v <= 1
+
+
 def check_size(edit):
     for k in ("width", "height"):
         if not is_int(edit.get(k)) or edit[k] <= 0 or edit[k] % 2:
@@ -50,8 +58,13 @@ def validate(edit, manifest):
             fail(n, "missing " + ", ".join(missing))
         if s["clip"] not in clips:
             fail(n, "unknown clip %r" % s["clip"])
-        if s["face"] not in manifest["faces"]:
-            fail(n, "unknown face %r" % s["face"])
+        unknown = sorted(set(s) - set(FIELDS) - set(OPTIONAL))
+        if unknown:
+            fail(n, "unknown field " + ", ".join(unknown))
+        if s["emotion"] not in manifest["emotions"]:
+            fail(n, "unknown emotion %r" % s["emotion"])
+        if not is_fraction(s["intensity"]):
+            fail(n, "intensity must be from 0 to 1, not %r" % s["intensity"])
         if s["framing"] not in manifest["framings"]:
             fail(n, "unknown framing %r" % s["framing"])
         if not is_int(s["frames"]) or s["frames"] < 1:
@@ -87,23 +100,34 @@ def clip_frame(first, last, loops, start, i):
     return min(first + start + i, last)
 
 
-def validate_scroll(edit, faces, root=ROOT):
+def validate_scroll(edit, manifest, root=ROOT):
     """A scroll reel's edit list; raises on the first bad field. Video lengths and sound need Blender (reel_review.check_feed)."""
     check_size(edit)
+    if "faces" in edit:
+        raise ValueError("unknown field faces: a scroll reel names emotions and accents")
     n = edit.get("frames")
     if not is_int(n) or n < 1:
         raise ValueError("frames must be a whole number from 1, not %r" % n)
-    pairs = edit.get("faces")
-    if not isinstance(pairs, list) or not pairs:
-        raise ValueError("no faces")
-    for p in pairs:
-        if not (isinstance(p, list) and len(p) == 2 and is_int(p[0])):
-            raise ValueError("a face must be [frame, name], not %r" % (p,))
-        if p[1] not in faces:
-            raise ValueError("unknown face %r" % p[1])
-    at = [p[0] for p in pairs]
+    cues = edit.get("emotions")
+    if not isinstance(cues, list) or not cues:
+        raise ValueError("no emotions")
+    for p in cues:
+        if not (isinstance(p, list) and len(p) in (2, 3) and is_int(p[0])):
+            raise ValueError("an emotion must be [frame, name] or [frame, name, intensity], not %r" % (p,))
+        if p[1] not in manifest["emotions"]:
+            raise ValueError("unknown emotion %r" % p[1])
+        if len(p) == 3 and not is_fraction(p[2]):
+            raise ValueError("emotion %r: intensity must be from 0 to 1, not %r" % (p[1], p[2]))
+    at = [p[0] for p in cues]
     if at[0] != 1 or any(b <= a for a, b in zip(at, at[1:])) or at[-1] > n:
-        raise ValueError("face frames %s must start at 1, rise, and stay inside the reel's %d frames" % (at, n))
+        raise ValueError("emotion frames %s must start at 1, rise, and stay inside the reel's %d frames" % (at, n))
+    for p in edit.get("accents", []):
+        if not (isinstance(p, list) and len(p) == 3 and is_int(p[0]) and is_int(p[2]) and p[2] >= 1):
+            raise ValueError("an accent must be [frame, named face, frames], not %r" % (p,))
+        if p[1] not in manifest["named"]:
+            raise ValueError("unknown named face %r" % p[1])
+        if p[0] < 1 or p[0] + p[2] - 1 > n:
+            raise ValueError("accent %r must stay inside the reel's %d frames" % (p, n))
     swipes = edit.get("swipes")
     if not isinstance(swipes, list) or not all(is_int(s) for s in swipes):
         raise ValueError("swipes must be a list of frames, not %r" % (swipes,))
@@ -123,11 +147,6 @@ def validate_scroll(edit, faces, root=ROOT):
             raise ValueError("feed video %d: offset %r must be 0 or more seconds" % (k, offset))
 
 
-def face_at(faces, frame):
-    """Her expression at a frame: the last [frame, name] pair at or before it."""
-    return [name for f, name in faces if f <= frame][-1]
-
-
 def feed_spans(edit):
     """Each feed video's (first frame, end frame) on screen, end exclusive: it comes in with the swipe before it and leaves when the swipe after it ends."""
     swipes = edit["swipes"]
@@ -141,8 +160,10 @@ def sound_spans(edit):
 
 
 def scroll_shot(edit, clip):
-    """A scroll reel as one shot of the old edit list, so reel.py renders it as any shot: front on, at half the frame's height so she has room to move across it, her face per frame."""
-    shot = {"clip": clip, "start": 0, "frames": edit["frames"], "face": edit["faces"][0][1], "faces": edit["faces"], "azimuth": 0, "elevation": 0, "framing": "stage", "x": 0.5}
+    """A scroll reel as one shot of the old edit list, so reel.py renders it as any shot: front on, at half the frame's height so she has room to move across it, her emotions and accents over its frames."""
+    first = edit["emotions"][0]
+    shot = {"clip": clip, "start": 0, "frames": edit["frames"], "emotion": first[1], "intensity": first[2] if len(first) == 3 else INTENSITY,
+            "emotions": edit["emotions"], "accents": edit.get("accents", []), "azimuth": 0, "elevation": 0, "framing": "stage", "x": 0.5}
     return {"width": edit["width"], "height": edit["height"], "shots": [shot]}
 
 

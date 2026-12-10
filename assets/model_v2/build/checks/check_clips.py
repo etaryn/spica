@@ -231,10 +231,10 @@ def check_seat():
     sp.pose(arm, scene, "walk", bpy.data.actions["clip_walk"]["first"])
     key = bpy.data.objects["hoodie"].data.shape_keys.key_blocks["sit_seat"]
     assert key.value == 0, "the seat shape stayed on after sit_edge"
-    sp.set_face("teary", "right", "walk")
-    sp.set_face("observing", "right", "walk")
-    assert bpy.data.objects["accent_water"].hide_render, "one face's water stayed on the next"
-    assert bpy.data.objects["accent_water_back"].hide_render, "one face's water stayed on the next"
+    sp.set_face("flustered", "right", "walk")
+    assert not bpy.data.objects["blush"].hide_render, "flustered shows her blush"
+    sp.set_face("neutral", "right", "walk")
+    assert bpy.data.objects["blush"].hide_render, "one face's symbol stayed on the next"
 
 
 for g in [o for o in bpy.data.objects if o.type == "MESH"]:

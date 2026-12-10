@@ -2,16 +2,19 @@
   "width": 1080,
   "height": 1920,
   "frames": 360,
-  "faces": [
-    [1, "observing"],
-    [44, "curious"],
-    [96, "amused"],
-    [158, "laugh"],
-    [200, "soft_smile"],
-    [252, "startled"],
-    [264, "laugh"],
-    [300, "observing"],
-    [330, "fond"]
+  "emotions": [
+    [1, "neutral"],
+    [96, "happy"],
+    [200, "relaxed"],
+    [252, "surprised"],
+    [264, "happy"],
+    [300, "neutral"],
+    [330, "relaxed"]
+  ],
+  "accents": [
+    [44, "kyoton", 48],
+    [158, "hau_joy", 40],
+    [264, "hau_joy", 36]
   ],
   "feed": [
     { "file": "assets/model_v2/reel_samples/feed-1.webm", "offset": 0 },

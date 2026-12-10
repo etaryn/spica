@@ -100,9 +100,9 @@ def image_right_gaze(keys):
     return "Gaze_L" if shift("Gaze_L") > 0 else "Gaze_R"
 
 
-def set_face(name, facing, clip):
-    """Her expression, with any sideways glance sent the way she faces."""
-    face_expr2.use(name)
+def set_face(face, facing, clip):
+    """Her expression (a face by name, or faces by weight), with any sideways glance sent the way she faces."""
+    face_expr2.mix(face if isinstance(face, dict) else {face: 1.0})
     keys = bpy.data.objects["Face"].data.shape_keys.key_blocks
     right = image_right_gaze(keys)
     left = "Gaze_L" if right == "Gaze_R" else "Gaze_R"

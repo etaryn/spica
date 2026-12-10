@@ -1,5 +1,5 @@
 # Her motion for the second scroll reel: she moves across the screen. Quiet poses on the right, a swipe, bunny hops to the middle,
-# a clapping laugh, a shuffle to the left, a jump, a second swipe, a hop back and a wave. The reel.json beside it times the swipes and faces.
+# a clapping laugh, a shuffle to the left, a jump, a second swipe, a hop back and a wave. The reel.json beside it times the swipes, her emotions and accents.
 # motion(arm, frame, edit) gives bone turns in her own axes and a hips offset, the form of the clips in build/clips.py. Her feet move only
 # through "flights" (lift, travel, land), so a foot on the floor never slides; her hips follow the feet. Arm poses were found by measuring
 # where each puts her hand (hand on hip, fingers at her lips...); timings and sizes are starting values Ethan corrects from the preview.

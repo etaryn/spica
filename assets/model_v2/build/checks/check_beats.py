@@ -21,4 +21,14 @@ assert b.set(0, "happy")["face"] == "zito_joy"
 b.set(1, "sad")
 assert b.set(2, "happy")["face"] == "zito_joy"
 assert face_beats.Beats(config, lambda face: False).set(0, "happy") is None
+f = fixture["frames"]
+out = face_beats.frame_weights(config, f["cues"], f["accents"], f["fps"], max(map(int, f["at"])) + 1)
+for frame, want in f["at"].items():
+    got = out[int(frame)]
+    for name, w in want.items():
+        assert abs(got.get(name, 0) - w) < 1e-6, (frame, name, got)
+# a face still empty is skipped: no beat, no accent; she stays on her emotion
+out = face_beats.frame_weights(config, [(0, "happy", 1)], [(1, "hau_joy", 1)], 30, 60, lambda face: False)
+assert out[20] == {"happy": 1.0, "neutral": 0.0} or out[20] == {"happy": 1.0}, out[20]
+assert out[45].get("hau_joy", 0) == 0 and out[45]["happy"] == 1.0, out[45]
 print("BEATS passed")

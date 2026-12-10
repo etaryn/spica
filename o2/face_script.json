@@ -1,6 +1,7 @@
 [
-  { "at": 0, "face": "observing" },
-  { "at": 2.5, "face": "curious" },
-  { "at": 5, "face": "soft_smile" },
-  { "at": 7.5, "face": "skeptical" }
+  { "at": 0, "emotion": "neutral" },
+  { "at": 2, "emotion": "surprised", "intensity": 0.8 },
+  { "at": 4, "emotion": "happy", "intensity": 0.8 },
+  { "at": 7.5, "emotion": "excited", "intensity": 0.8 },
+  { "at": 10, "emotion": "relaxed", "intensity": 0.8 }
 ]

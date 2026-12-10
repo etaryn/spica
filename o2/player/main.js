@@ -23,8 +23,9 @@ const SEE_THROUGH = [
   "blush",
   "blush_light",
   "flush",
-  "pale",
-  "tears_cry",
+  "hau",
+  "kirakira",
+  "guruguru",
 ];
 // Her eye and face layers are transparent and all sit at her head: draw them in this order.
 const LAYERS = {
@@ -34,13 +35,13 @@ const LAYERS = {
   "N00_000_00_FaceEyeline_00_FACE.001": 4,
   "N00_000_00_FaceEyelash_00_FACE.001": 5,
   [BROW]: 6,
-  // Her symbols lie on her skin; the teary water draws over her eye layers, the weeping water stays under them.
+  // Her symbols lie on her skin, or on the eye patch over her eye layers.
   blush: 7,
   blush_light: 7,
   flush: 7,
-  pale: 7,
-  tears_cry: 7,
-  tears_teary: 7,
+  hau: 7,
+  kirakira: 7,
+  guruguru: 7,
   tattoo: 8,
   tattoo_rim: 9,
 };
@@ -339,10 +340,11 @@ window.draw = () => {
 };
 
 // Her face. ?expr=name:weight,... sets VRM expressions directly, for checking them. Otherwise the alive layer
-// (face.js) runs it: ?face=<name> (default rest) for a still; window.step(dt) moves her on a frame, window.face(name)
-// and window.speak(on) change what she does. Her symbols (blush, tears, paleness) show with the faces that name them,
-// and a face's iris brightness dims her iris, as Kyndred's player shows symbol meshes per face.
-const SYMBOLS = new Set(Object.values(faceData.faces).flatMap((f) => f.symbols));
+// (face.js) runs it: ?emotion=<name>[:<intensity>] (default neutral) and ?face=<named face> for a still;
+// window.step(dt) moves her on a frame; window.emotion(name, intensity), window.react(sound, seconds),
+// window.accent(face, seconds) and window.speak(on) change what she does. Her symbols show with the faces that name
+// them, and a face's iris brightness dims her iris, as Kyndred's player shows symbol meshes per face.
+const SYMBOLS = new Set(faceData.symbols); // every symbol mesh: one no face names yet stays hidden too
 const DRIVEN = [
   faceData.blink,
   ...faceData.vowels,
@@ -369,10 +371,14 @@ const asked = (params.get("expr") || "").split(",").filter(Boolean);
 if (asked.length) {
   showFace(Object.fromEntries(asked.map((p) => [p.split(":")[0], +(p.split(":")[1] ?? 1)])));
 } else {
-  alive.setFace(params.get("face") || "rest");
+  const [name, amount] = (params.get("emotion") || "neutral").split(":");
+  alive.setEmotion(name, amount === undefined ? 1 : +amount);
+  if (params.get("face")) alive.accent(params.get("face"), 1e9); // a still holds its face for good
   showFace(alive.step(1).weights); // one long step: the face has fully faded in
 }
-window.face = (name) => alive.setFace(name);
+window.emotion = (name, intensity) => alive.setEmotion(name, intensity);
+window.react = (sound, seconds) => alive.react(sound, seconds);
+window.accent = (face, seconds) => alive.accent(face, seconds);
 window.speak = (on) => alive.setSpeaking(on);
 window.step = (dt) => {
   const { weights, gaze } = alive.step(dt);

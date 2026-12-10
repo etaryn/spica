@@ -19,10 +19,10 @@ import face_recipes  # noqa: E402
 import rig_poses  # noqa: E402
 
 ARM = bpy.data.objects["Armature"]
-SYMBOLS = sorted(face_parts.SYMBOLS)  # blush, tears and paleness: meshes the player shows per face (face.json)
+SYMBOLS = sorted(face_parts.SYMBOLS)  # blush and the symbols over her eyes: meshes the player shows per face (face.json)
 # Meshes that carry her face's keys (face_expr2.FOLLOWERS and the skin symbols, which are copies of her face).
 FACE_MESHES = ("Face", "face_outline", "accent_tattoo") + tuple(s for s in SYMBOLS if bpy.data.objects[s].data.shape_keys)
-DROP = ("accent_water", "accent_water_back")  # the patches the tear symbols are copied from
+DROP = ("eye_patch",)  # the patch the eye symbols are copied from
 MOUTH = "N00_000_00_FaceMouth_00_FACE"  # the inside of her sculpted mouth (teeth, tongue): every face uses it
 BIG = {"hoodie": 2048, "top": 2048, "skirt": 2048, "parka": 2048, "denim": 2048, "hair_bob": 4096, "hair_ponytail": 2048, "Face": 2048}  # the bob at 4096: its strand detail was judged and approved at this size (2048 is about 0.6 mm a pixel there)
 SIZE = 1024
@@ -470,7 +470,7 @@ for pb in ARM.pose.bones:
         moves[pb.name] = [d.x, d.z, -d.y]
 morphs = {}
 for ob in bpy.data.objects:
-    if ob.type == "MESH" and ob.data.shape_keys and ob.name not in FACE_MESHES:  # her face rests through face_rest
+    if ob.type == "MESH" and ob.data.shape_keys and ob.name not in FACE_MESHES:  # her face rests through face_neutral
         on = {k.name: round(k.value, 4) for k in ob.data.shape_keys.key_blocks[1:] if abs(k.value) > 1e-4}
         if on:
             morphs[ob.name] = on
@@ -478,7 +478,7 @@ rig_poses.reset(ARM)
 bpy.context.view_layer.update()
 
 # Her faces' keys beyond 0-1 are baked now, before the modifiers are applied, so they go through with the rest.
-FACES = {"rest": face_recipes.REST, **face_recipes.RECIPES}
+FACES = {n: face_recipes.recipe(n) for n in [*face_recipes.EMOTIONS, *face_recipes.NAMED] if face_recipes.playable(n)}  # a named face still empty is left out
 FACE_BINDS = {name: (binds(r["upper"]), binds(r["mouth"])) for name, r in FACES.items()}
 PRESET_BINDS = {name: binds(keys) for name, keys in PRESETS.items()}
 
@@ -568,7 +568,7 @@ look_at.type = "expression"
 for side in ("range_map_horizontal_inner", "range_map_horizontal_outer", "range_map_vertical_down", "range_map_vertical_up"):
     getattr(look_at, side).input_max_value, getattr(look_at, side).output_scale = GAZE_DEGREES, 1.0
 # Each face as two custom expressions, as Kyndred registers them (kyn_<e>, kyn_<e>_m): face_<name> (upper half) and
-# face_<name>_m (mouth), so a talking face can duck its mouth alone; the prefix keeps "angry" off the preset of that name. Symbols and iris brightness ride in face.json: the player swaps every material.
+# face_<name>_m (mouth), so a talking face can duck its mouth alone; the prefix keeps "angry" off the preset of that name. Symbols and iris brightness ride in face.json: the player swaps every material; a named face's symbols ride there as an emotion's do, since a VRM expression can't show a mesh.
 custom = ext.vrm1.expressions.custom
 custom.clear()
 face_json = {}
@@ -578,7 +578,7 @@ for name, (upper, mouth) in FACE_BINDS.items():
         expr.custom_name = half
         bind(expr, keys)
     r = FACES[name]
-    face_json[name] = {"upper": "face_" + name, "mouth": "face_" + name + "_m", "closure": face_recipes.closure(name),
+    face_json[name] = {"kind": "emotion" if name in face_recipes.EMOTIONS else "named", "upper": "face_" + name, "mouth": "face_" + name + "_m", "closure": face_recipes.closure(name),
                        "symbol": face_recipes.is_symbol_face(name), "symbols": r.get("symbols", []), "iris": r.get("iris", 1.0)}
 meta = ext.vrm1.meta
 meta.vrm_name = "Spica"
@@ -596,7 +596,7 @@ for o in bpy.context.view_layer.objects:
 result = bpy.ops.export_scene.vrm(filepath=str(OUT / "spica.vrm"))
 print("export", result)
 
-(OUT / "face.json").write_text(json.dumps({"faces": face_json, "blink": "blink", "vowels": VOWELS}, indent=1), newline="\n")
+(OUT / "face.json").write_text(json.dumps({"faces": face_json, "emotions": list(face_recipes.EMOTIONS), "named": list(face_recipes.NAMED), "empty": [n for n in face_recipes.NAMED if not face_recipes.playable(n)], "symbols": SYMBOLS, "blink": "blink", "vowels": VOWELS}, indent=1), newline="\n")
 (OUT / "look.json").write_text(json.dumps(look, indent=1), newline="\n")
 (OUT / "pose.json").write_text(json.dumps({"arms_down": {"bones": bones, "moves": moves, "morphs": morphs}}, indent=1), newline="\n")
 print("wrote", OUT)

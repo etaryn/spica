@@ -85,7 +85,9 @@ async function clip(view, seconds, out, scriptPath) {
     for (let i = 0; i < Math.round(seconds * FPS); i++) {
       const t = i / FPS;
       for (const cue of script.filter((c) => c.at <= t && c.at > t - 1 / FPS)) {
-        if (cue.face) await page.evaluate((n) => window.face(n), cue.face);
+        if (cue.emotion) await page.evaluate((c) => window.emotion(c.emotion, c.intensity), cue);
+        if (cue.react) await page.evaluate((c) => window.react(c.react, c.seconds), cue);
+        if (cue.accent) await page.evaluate((c) => window.accent(c.accent, c.seconds), cue);
         if (cue.speak) {
           await page.evaluate(() => window.speak(true));
           quietAt = t + cue.speak;

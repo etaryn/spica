@@ -211,6 +211,8 @@ Ethan asks.
   built and merged to main (2026-12-10); Rin's faces replaced the 32 the same day (`docs/orbit/o2-rin-faces.md`): Rin's
   9 emotions at an intensity, her 16 named faces (empty until Ethan draws them; an empty one is skipped), Rin's beats
   shared by the player (`o2/player/face.js`, `npm test` in `o2/`) and the reels (`build/face_beats.py`).
+  **Model work wrapped up 2026-12-10:** the clip library and rig checks build on the parka, and the reels, scroll
+  preview and sprites render. Next is the reel formats; what stays open on her model is in `docs/orbit/o2-model-open.md`.
 - v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
   live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
 - `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids

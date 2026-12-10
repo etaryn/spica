@@ -213,9 +213,9 @@ class Skin:
         p, faces = welded(*clip(p, faces, field(p)))  # no smoothing: each point stays on her skin, so it bends exactly as her skin does
         return p, p + normals_of(p, faces) * ease(p)[:, None], faces
 
-    def dress(self, name, on_skin, shell, faces, material, line, W=None, down=None):
+    def dress(self, name, on_skin, shell, faces, material, W=None, down=None):
         """The piece as an object on her rig, with her skin's weights and arms-down shape unless given."""
-        ob = cl.garment(name, shell, faces, np.zeros(len(shell)), np.zeros(len(shell)), material, line, levels=0)
+        ob = cl.garment(name, shell, faces, np.zeros(len(shell)), np.zeros(len(shell)), material, levels=0)
         W = rig.finish(carried(on_skin, self.co, self.W)) if W is None else W
         rig.write_group(ob, W, self.bones)
         rig.attach(ob, self.arm)
@@ -291,7 +291,7 @@ def add_bone(arm, name, head, tail, parent):
         bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def build_skirt(skin, line):
+def build_skirt(skin):
     """The pleated skirt, its 12 chains of bones, its weights (her skin's at the waist, the chains' below) and the
     thigh colliders rig_poses.settle_skirt pushes it off."""
 
@@ -327,7 +327,7 @@ def build_skirt(skin, line):
     W = rig.finish((1 - s) * skinW + s * chainW)
     down = carried(waist_row, skin.co, skin.down)[column]
     cloth = cl.cloth_material("skirt", pal.SKIRT, pal.SKIRT_SHADE, pal.SKIRT_SHADE, pal.SKIRT_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.PLEAT, pal.PLEAT_SHADE))
-    ob = skin.dress("skirt", pts, pts, faces, cloth, line, W=W, down=down)
+    ob = skin.dress("skirt", pts, pts, faces, cloth, W=W, down=down)
     set_attr(ob, "fade_t", (ph > 0.95).astype(float))
     # Each pleat's fold is a crease, so her light changes there as on real pressed cloth, rather than smearing round it.
     e = np.empty(len(ob.data.edges) * 2, np.int64)
@@ -362,7 +362,7 @@ BUCKLE_X, BUCKLE = 0.039, (0.030, 0.032, 0.003)  # across from her middle (her l
 STRAP_W, STRAP_LEN, STRAP_T, STRAP_OFF = 0.016, 0.10, 0.003, 0.011  # the hanging strap end, and how far it lies off the skirt
 CHARM_R, CHARM_T = 0.011, 0.0025
 PULL = (0.005, 0.0015, 0.012)
-LINE_THIN = 0.00045  # the outline on the small pieces
+LINE_THIN = 0.00023  # the outline on the small pieces: about 0.4 of the cloth's, so their lines stay finer
 
 
 def box(centre, size):
@@ -404,7 +404,7 @@ def front_of(points, faces, x, z, lift):
     return np.array([x, hit.y - lift, z])
 
 
-def small_piece(skin, name, parts, rest, W, down, line, own=None):
+def small_piece(skin, name, parts, rest, W, down, own=None):
     """A small piece from (points, faces, slot) parts (slot 0 its own cloth, 1 gold), weighted and shaped like the
     nearest points of the shell under it."""
     pts = np.concatenate([p for p, _, _ in parts])
@@ -416,9 +416,9 @@ def small_piece(skin, name, parts, rest, W, down, line, own=None):
     metal = bpy.data.materials.get("outfit_metal") or cl.cloth_material("outfit_metal", pal.ZIP, pal.ZIP_DARK, pal.ZIP, pal.ZIP_DARK, cut=0.9, soft=cl.CLOTH_SOFT)
     own = own or bpy.data.materials["belt"]
     if set(slots) == {1}:
-        ob = cl.garment(name, pts, faces, np.zeros(len(pts)), np.zeros(len(pts)), metal, line, levels=0)
+        ob = cl.garment(name, pts, faces, np.zeros(len(pts)), np.zeros(len(pts)), metal, levels=0)
     else:
-        ob = cl.garment(name, pts, faces, np.zeros(len(pts)), np.zeros(len(pts)), own, line, levels=0, second=metal, slots=slots)
+        ob = cl.garment(name, pts, faces, np.zeros(len(pts)), np.zeros(len(pts)), own, levels=0, second=metal, slots=slots)
     ob.modifiers["outline"].thickness = LINE_THIN
     rig.write_group(ob, rig.finish(carried(pts, rest, W)), skin.bones)
     rig.attach(ob, skin.arm)
@@ -473,33 +473,32 @@ def main():
     for name in gone:
         bpy.data.objects.remove(bpy.data.objects[name])
     skin = Skin(body, arm)
-    line = bpy.data.materials["outline_cloth"]
     if OUTFIT == "parka":
         import parka
 
-        hide_covered(body, parka.dress(skin, line), "parka")
+        hide_covered(body, parka.dress(skin), "parka")
         return
     on_top = lambda p: top_field(p, skin.share(p, ARM_BONES))  # noqa: E731
 
     top_cloth = cl.cloth_material("top", pal.TOP, pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE), ends_cut=band_cut(EDGE_W))
     top_rest, top_shell, top_faces = skin.piece(on_top, lambda p: TOP_EASE + 0.0025 * np.clip((p[:, 2] - NECK_Z) / NECK_BAND, 0, 1))  # the high neck stands a little off her neck toward its top
     top_W, top_down = rig.finish(carried(top_rest, skin.co, skin.W)), carried(top_rest, skin.co, skin.down)
-    top = skin.dress("top", top_rest, top_shell, top_faces, top_cloth, line, W=top_W, down=top_down)
+    top = skin.dress("top", top_rest, top_shell, top_faces, top_cloth, W=top_W, down=top_down)
     rim = (top_rest[:, 2] < NECK_Z + NECK_BAND - 0.003) & (top_rest[:, 2] > TOP_HEM + 0.003)  # the armholes: not the neck's top or the hem
     set_attr(top, "fade_t", edge_field(top_rest, top_faces, rim))
 
     belt_cloth = cl.cloth_material("belt", pal.BELT, pal.BELT_SHADE, pal.BELT_SHADE, pal.BELT_SHADE, soft=cl.CLOTH_SOFT)
     belt_rest, belt_shell, belt_faces = skin.piece(belt_field, lambda p: np.full(len(p), BELT_EASE))
     belt_W, belt_down = rig.finish(carried(belt_rest, skin.co, skin.W)), carried(belt_rest, skin.co, skin.down)
-    skin.dress("belt", belt_rest, belt_shell, belt_faces, belt_cloth, line, W=belt_W, down=belt_down)
+    skin.dress("belt", belt_rest, belt_shell, belt_faces, belt_cloth, W=belt_W, down=belt_down)
 
     covered = (top_field(skin.co, skin.W[:, skin.cols(ARM_BONES)].sum(1)) > 0) | (belt_field(skin.co) > 0)
     if LOWER == "skirt":
-        skirt, under_rest, under_W, under_down = build_skirt(skin, line)
+        skirt, under_rest, under_W, under_down = build_skirt(skin)
         under_faces = [list(f.vertices) for f in skirt.data.polygons]
         briefs_cloth = cl.cloth_material("briefs", pal.BRIEFS, pal.BRIEFS_SHADE, pal.BRIEFS_SHADE, pal.BRIEFS_SHADE, soft=cl.CLOTH_SOFT, ends=(pal.EDGE, pal.EDGE_SHADE), ends_cut=band_cut(WAISTBAND_W))
         rest, shell, faces = skin.piece(briefs_field, lambda p: np.full(len(p), BRIEFS_EASE))
-        briefs = skin.dress("briefs", rest, shell, faces, briefs_cloth, line)
+        briefs = skin.dress("briefs", rest, shell, faces, briefs_cloth)
         set_attr(briefs, "fade_t", edge_field(rest, faces, rest[:, 2] > BRIEFS_TOP - 0.003))
         covered |= briefs_field(skin.co) > 0
     else:  # the fallback: the strap hangs over her shorts and moves with them
@@ -509,16 +508,16 @@ def main():
 
     tape = np.array([front_of(top_shell, top_faces, 0.0, z, 0.0008) for z in np.linspace(NECK_Z + NECK_BAND - 0.002, ZIP_BOTTOM, 16)])
     z_pts, z_faces = strip(tape, ZIP_TAPE, 0.001)
-    zipper_ob = small_piece(skin, "zip", [(z_pts, z_faces, 0)], top_rest, top_W, top_down, line, own=cl.cloth_material("zip_tape", pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, soft=cl.CLOTH_SOFT, metal=(pal.ZIP, pal.ZIP_DARK)))
+    zipper_ob = small_piece(skin, "zip", [(z_pts, z_faces, 0)], top_rest, top_W, top_down, own=cl.cloth_material("zip_tape", pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, pal.TOP_SHADE, soft=cl.CLOTH_SOFT, metal=(pal.ZIP, pal.ZIP_DARK)))
     set_attr(zipper_ob, "zip_across", (np.arange(len(z_pts)) // 2 % 2).astype(float))  # 0 on one long edge, 1 on the other: the teeth run down the middle
     set_attr(zipper_ob, "zip_along", z_pts[:, 2])
     pull_at = front_of(top_shell, top_faces, 0.0, ZIP_BOTTOM, PULL[1] / 2 + 0.0015) - [0, 0, PULL[2] / 2]
-    small_piece(skin, "zip_pull", [(*box(pull_at, PULL), 1)], top_rest, top_W, top_down, line)
+    small_piece(skin, "zip_pull", [(*box(pull_at, PULL), 1)], top_rest, top_W, top_down)
     mid_z = (BELT_TOP + BELT_BOTTOM) / 2
     at = front_of(belt_shell, belt_faces, BUCKLE_X, mid_z, BUCKLE[2] / 2 + 0.0005)
     plate, plate_f = box(at, (BUCKLE[0], BUCKLE[2], BUCKLE[1]))  # width, thickness (front to back), height
     inner, inner_f = box(at - [0, BUCKLE[2] / 2 + 0.0004, 0], (BUCKLE[0] * 0.55, 0.0008, BUCKLE[1] * 0.6))
-    small_piece(skin, "buckle", [(plate, plate_f, 1), (inner, inner_f, 0)], belt_rest, belt_W, belt_down, line)
+    small_piece(skin, "buckle", [(plate, plate_f, 1), (inner, inner_f, 0)], belt_rest, belt_W, belt_down)
     tree = BVHTree.FromPolygons(under_rest.tolist(), under_faces, all_triangles=False)
     path = []
     for z in np.linspace(BELT_BOTTOM - 0.002, BELT_BOTTOM - 0.002 - STRAP_LEN, 24):
@@ -526,7 +525,7 @@ def main():
         path.append(np.array([BUCKLE_X + 0.012, hit.y - STRAP_OFF, z]))
     s_pts, s_faces = strip(np.array(path), STRAP_W, STRAP_T)
     c_pts, c_faces = star(path[-1] - [0, STRAP_T, CHARM_R + 0.003], CHARM_R, CHARM_T)
-    small_piece(skin, "strap", [(s_pts, s_faces, 0), (c_pts, c_faces, 1)], under_rest, under_W, under_down, line)
+    small_piece(skin, "strap", [(s_pts, s_faces, 0), (c_pts, c_faces, 1)], under_rest, under_W, under_down)
 
     hide_covered(body, covered, LOWER)
 

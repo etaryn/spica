@@ -1,14 +1,22 @@
 # Her toon materials for v2: a lit colour ramp between a base and shade colour, and inverted-hull outlines.
+import colorsys
+
 import bpy
 
 from palette import linear
 
-LINE_SKIN, LINE_CLOTH = 0.0013, 0.0011  # her outline widths, skin and clothes: light enough to read as drawn, whole at full-body size
+# Her outline widths, skin and clothes: half the first ones (1.3 and 1.1 mm), so they read as Kyndred's thin lines
+# rather than one heavy line round every piece.
+LINE_SKIN, LINE_CLOTH = 0.00065, 0.00055
+# Each line is its surface's shade colour made darker and richer by these: the step from her hair's shade (8EA6E8) to
+# the hair line Ethan chose (2F3E96), so every line sits near its own surface colour as his hair line does.
+LINE_DARK, LINE_RICH = 0.65, 1.75
 
 
 def toon(name, base, shade, cut=0.45, soft=0.03):
     """Flat two-tone material: the light's strength is cut into base or shade by a colour ramp."""
     m = bpy.data.materials.new(name)
+    m["shade"] = shade
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
@@ -43,13 +51,32 @@ def outline_material(name, colour):
     return m
 
 
-def add_outline(ob, line, width):
-    """Adds an inverted hull as the last modifier; the line material goes in the next free slot."""
-    ob.data.materials.append(line)
+def line_colour(shade):
+    """The line drawn round a surface whose shadow tone is shade (hex): the same hue, darker and richer."""
+    h, s, v = colorsys.rgb_to_hsv(*(int(shade[i : i + 2], 16) / 255 for i in (0, 2, 4)))
+    r, g, b = colorsys.hsv_to_rgb(h, min(s * LINE_RICH, 1.0), v * LINE_DARK)
+    return "%02X%02X%02X" % tuple(round(c * 255) for c in (r, g, b))
+
+
+def line_for(surface):
+    """The line material of a surface: its own "line" colour if it names one, else one made from its "shade". Pieces
+    with the same surface share it."""
+    name = "outline_" + surface.name
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    return outline_material(name, surface.get("line") or line_colour(surface["shade"]))
+
+
+def add_outline(ob, width, lines=None):
+    """Adds an inverted hull as the last modifier, with one line material per surface slot (lines, in slot order, or
+    each surface's own line), so each line takes its own surface's colour."""
+    surfaces = len(ob.data.materials)
+    for line in lines or [line_for(m) for m in ob.data.materials]:
+        ob.data.materials.append(line)
     mod = ob.modifiers.new("outline", "SOLIDIFY")
     mod.thickness = width
     mod.offset = 1.0
     mod.use_flip_normals = True
     mod.use_rim = False
-    mod.material_offset = len(ob.data.materials) - 1
+    mod.material_offset = surfaces
     return mod

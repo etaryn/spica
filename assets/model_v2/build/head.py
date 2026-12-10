@@ -22,6 +22,7 @@ BODY_CUT_Z = 1.288  # the body stops here, on the slope into her shoulders
 NECK_MEASURE_Z = 1.316  # the head is centred on the body's neck at this height
 NECK_RINGS = 12  # rings in the new stretch of neck
 NECK_END_GAP = 0.0012  # between the sweep's top ring and the copied neck
+NECK_LINE_FROM, NECK_LINE_TO = 1.300, 1.325  # her body's line fades out between these heights, under her collar
 SKIN_SLOT = "Face_00_SKIN"
 BODY_SKIN_SLOT = "Body_00_SKIN"
 
@@ -393,7 +394,19 @@ def finish_face(face):
     flat_layer(find("FaceEyeline"), solid(pal.OUTLINE))
 
 
-def face_outline(face, line):
+def no_neck_line(ob, mod):
+    """Her body's line fades out up her neck, so no line runs down from her jaw (Kyndred's thin lines stop at the
+    face); the face's own line still draws her jaw."""
+    z = bm.get_co(ob)[:, 2]
+    weight = 1 - np.clip((z - NECK_LINE_FROM) / (NECK_LINE_TO - NECK_LINE_FROM), 0, 1)
+    group = ob.vertex_groups.new(name="outline_w")
+    for i, w in enumerate(weight):
+        group.add([i], float(w), "REPLACE")
+    mod.vertex_group = "outline_w"
+    mod.thickness_vertex_group = 0.0
+
+
+def face_outline(face, skin):
     """A twin of the face's skin only, carrying the inverted hull; the Face itself has many thin layers."""
     twin = face.copy()
     twin.data = face.data.copy()
@@ -423,7 +436,7 @@ def face_outline(face, line):
     t.links.new(transparent.outputs[0], o.inputs[0])
     twin.data.materials.clear()
     twin.data.materials.append(hide)
-    mod = mt.add_outline(twin, line, mt.LINE_CLOTH)
+    mod = mt.add_outline(twin, mt.LINE_CLOTH, [mt.line_for(skin)])
     group = twin.vertex_groups.new(name="outline_w")
     for i in range(len(twin.data.vertices)):
         group.add([i], 0.0 if i in rim else 1.0, "REPLACE")
@@ -442,11 +455,10 @@ def main():
     transform_all(skull, offset)
 
     skin = mt.toon("skin", pal.SKIN, pal.SKIN_SHADE, cut=0.38, soft=0.02)
-    line = mt.outline_material("outline_skin", pal.OUTLINE_SKIN)
     ob.data.materials.clear()
     ob.data.materials.append(skin)
     join_neck(ob, skull)
-    mt.add_outline(ob, line, mt.LINE_SKIN)
+    no_neck_line(ob, mt.add_outline(ob, mt.LINE_SKIN))
 
     slot = next(i for i, m in enumerate(face.data.materials) if SKIN_SLOT in m.name)
     source = face.data.materials[slot]
@@ -455,7 +467,7 @@ def main():
     face.data.materials[slot] = skin_with_texture(tex.image, median)
     finish_face(face)
     v1_face.adopt(face)
-    face_outline(face, line)
+    face_outline(face, skin)
 
     print("HEAD top", bm.get_co(ob)[:, 2].max(), "chin", bm.get_co(face)[:, 2].min(), "verts", len(ob.data.vertices))
     bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / ("spica-v2-head%s.blend" % bm.STAGE)))

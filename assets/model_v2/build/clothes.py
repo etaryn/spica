@@ -579,6 +579,7 @@ def cloth_material(name, base, shade, lining, lining_shade, cut=1.10, soft=0.03,
     the map's painted shading that share of the way to white; dark is one colour for the map's darkest paint (its
     trims), read from the map as painted, so a pale recolour keeps them apart."""
     m = bpy.data.materials.new(name)
+    m["shade"] = shade  # its line is drawn from its shadow tone
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
@@ -790,7 +791,7 @@ def quiet_seams(ob, verts, faces):
     ob.modifiers["outline"].thickness_vertex_group = 0.0
 
 
-def garment(name, verts, faces, solid, arm, material, line, levels=1, second=None, slots=None):
+def garment(name, verts, faces, solid, arm, material, levels=1, second=None, slots=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts.tolist(), [], faces)
     me.update()
@@ -807,7 +808,7 @@ def garment(name, verts, faces, solid, arm, material, line, levels=1, second=Non
     if levels:
         sub = ob.modifiers.new("subsurf", "SUBSURF")
         sub.levels = sub.render_levels = levels
-    mt.add_outline(ob, line, OUTLINE_WIDTH)
+    mt.add_outline(ob, OUTLINE_WIDTH)
     return ob
 
 
@@ -1230,8 +1231,7 @@ def main():
     verts, polys, solid, arm, zip_top = zipper.open_front(verts, polys, solid, arm)
     print("hoodie verts", len(verts), "hem z", round(float(verts[:, 2].min()), 3))
 
-    line = mt.outline_material("outline_cloth", pal.OUTLINE)
-    hoodie = garment("hoodie", verts, polys, solid, arm, cloth_material("hoodie", pal.HOODIE, pal.HOODIE_SHADE, pal.LINING, pal.LINING_SHADE, soft=CLOTH_SOFT, crease=pal.HOODIE_CREASE), line)
+    hoodie = garment("hoodie", verts, polys, solid, arm, cloth_material("hoodie", pal.HOODIE, pal.HOODIE_SHADE, pal.LINING, pal.LINING_SHADE, soft=CLOTH_SOFT, crease=pal.HOODIE_CREASE))
 
     quiet_seams(hoodie, verts, polys)
     fold = fold_depth(verts, polys, body)
@@ -1242,14 +1242,14 @@ def main():
     cloth = cloth_material("shorts", pal.SHORTS, pal.SHORTS_SHADE, pal.SHORTS_SHADE, pal.SHORTS_SHADE, soft=CLOTH_SOFT)
     detailed, detailed_faces = denim_detail(fitted, sheet_faces)
     blank = np.zeros(len(detailed))
-    garment("shorts", detailed, detailed_faces, blank, blank, cloth, line, levels=0)
+    garment("shorts", detailed, detailed_faces, blank, blank, cloth, levels=0)
     for side, tag in ((1, "L"), (-1, "R")):
         cv, cf = rolled_cuff(fitted, side)
-        garment(f"shorts_cuff_{tag}", cv, cf, np.zeros(len(cv)), np.zeros(len(cv)), cloth, line)
+        garment(f"shorts_cuff_{tag}", cv, cf, np.zeros(len(cv)), np.zeros(len(cv)), cloth)
     sock_cloth = cloth_material("sock", pal.SOCK, pal.SOCK_SHADE, pal.SOCK_SHADE, pal.SOCK_SHADE, ends=(pal.SOCK_END, pal.SOCK_END_SHADE))
     for name, side, top, band in (("stocking", 1, STOCKING_TOP, 0.0), ("ankle_sock", -1, ANKLE_SOCK_TOP, ANKLE_BAND)):
         sv, sf = sock(body, side, top, band)
-        worn = garment(name, sv, sf, np.zeros(len(sv)), np.zeros(len(sv)), sock_cloth, line, levels=0)
+        worn = garment(name, sv, sf, np.zeros(len(sv)), np.zeros(len(sv)), sock_cloth, levels=0)
         fade = np.clip((STOCKING_TOP - sv[:, 2]) / (STOCKING_TOP - FADE_BOTTOM), 0, 1)
         worn.data.attributes.new("fade_t", "FLOAT", "POINT").data.foreach_set("value", fade.astype(np.float32))
     shoe = cloth_material("sneaker", pal.SHOE, pal.SHOE_SHADE, pal.SHOE_SHADE, pal.SHOE_SHADE, soft=0.08)
@@ -1269,7 +1269,7 @@ def main():
         centres.balance()
         slots = [int(is_sole[centres.find(sv[f].mean(0))[1]]) for f in sf]
         sv = snug_collar(sv, sf, bm.get_co(legs[tag]))
-        garment(f"sneaker_{tag}", sv, sf, np.zeros(len(sv)), np.zeros(len(sv)), shoe, line, second=sole, slots=slots)
+        garment(f"sneaker_{tag}", sv, sf, np.zeros(len(sv)), np.zeros(len(sv)), shoe, second=sole, slots=slots)
         ankle = bm.get_co(legs[tag])
         ankle = ankle[(ankle[:, 2] > 0.05) & (ankle[:, 2] < 0.09), :2]
         middle = (ankle.min(0) + ankle.max(0)) / 2

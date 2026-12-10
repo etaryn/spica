@@ -85,7 +85,9 @@ Each needs Ethan's yes. They change her design, not just how she's shown.
    Lock ends stay as built: a taper and cut-out strand points were both built and shown, then reverted.
 2. **Eyes.** Repaint the iris: a dark top, a bright bottom, a clear pupil, two sharp highlights, no target
    rings. Add a lash shadow across the top of the eye white and a heavier upper lash.
-3. **Outlines.** About half the width, each tinted toward its surface colour, and none down the neck.
+3. **Outlines: done** (2026-12-10; `materials.py`, `check_outlines.py`, renders `o2/renders/outlines/`): half the width
+   (skin 0.65 mm, clothes and face 0.55 mm; hair keeps Ethan's 0.6 mm), each surface with its own line drawn from its
+   shadow tone by the step from her hair's shade to Ethan's hair line, and her body's line fades out up her neck.
 4. **Blush.** Stronger cheeks and nose. Move the reel look's skin and hair shadow tones into the model so
    Blender and the player agree.
 5. **Hoodie.** Rebuild the hood's collar; add design detail (drawstrings, cuff ribbing, seams).

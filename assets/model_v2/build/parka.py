@@ -425,7 +425,7 @@ def add_hem_bones(skin, theirs, fit):
     skin.arm["skirt_on_hips"] = True  # the hem is sewn into the parka's body over her hips, not a skirt hanging from her waist
 
 
-def dress_piece(name, ob, points, W, skin, material, line):
+def dress_piece(name, ob, points, W, skin, material):
     """The imported mesh as her garment: its UVs kept, its points placed, on her rig with her arms-down shape."""
     ob.parent = None
     ob.matrix_world = Matrix.Identity(4)
@@ -439,7 +439,7 @@ def dress_piece(name, ob, points, W, skin, material, line):
     ob.data.materials.append(material)
     ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
     ob.data.attributes.new("solid", "FLOAT", "POINT")  # all zero: thin cloth, lined inside
-    mt.add_outline(ob, line, cl.OUTLINE_WIDTH)
+    mt.add_outline(ob, cl.OUTLINE_WIDTH)
     # The line thins as the cloth sinks into a fold, to nothing at the bottom of one, as toon outlines are painted per
     # point: the hull would otherwise poke through the folds' far side as dark crumples.
     group = ob.vertex_groups.new(name="outline_w")
@@ -503,7 +503,7 @@ def faces_of(ob):
     return [list(f.vertices) for f in ob.data.polygons]
 
 
-def dress(skin, line):
+def dress(skin):
     """Puts the parka and shorts on her; marks the skin they cover for removal (body["hidden_faces"])."""
     unpack()
     p_arm, parka, p_new = load(PARKA_FBX)
@@ -533,9 +533,10 @@ def dress(skin, line):
     p_tones = (pal.PARKA, pal.PARKA_SHADE, pal.PAINTED_LINING, pal.PAINTED_LINING_SHADE)
     p_mat = cl.cloth_material("parka", *p_tones, soft=cl.CLOTH_SOFT, image=parka_map, soften=PAINTED_FOLDS, dark=pal.PARKA_CORD)
     d_mat = cl.cloth_material("denim", *tones, soft=cl.CLOTH_SOFT, image=denim_map)
+    d_mat["shade"] = pal.DENIM_SHADE  # the map is black denim: its line follows the cloth as painted, not the grey tint
     p_W, d_W = her_weights(p_groups, skin, p_points, heights), her_weights(d_groups, skin, d_points, heights)
-    dress_piece("denim", denim, d_points, d_W, skin, d_mat, line)
-    dress_piece("parka", parka, p_points, p_W, skin, p_mat, line)
+    dress_piece("denim", denim, d_points, d_W, skin, d_mat)
+    dress_piece("parka", parka, p_points, p_W, skin, p_mat)
     settle_arms_down(skin, parka, denim)
     for ob in p_new + d_new:
         if ob.name not in ("parka", "denim") and ob.name in bpy.data.objects:

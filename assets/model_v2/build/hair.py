@@ -351,6 +351,7 @@ def hair_material(centre):
     """Two-tone hair: pale at the root, a touch of periwinkle at the tips, a darker under-layer, one highlight ring
     round the head (centre: the head's centre, which the ring is measured from)."""
     m = bpy.data.materials.new("hair")
+    m["line"] = pal.HAIR_LINE  # Ethan's pick; the other lines follow its step from her hair's shade
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
@@ -784,7 +785,7 @@ def add_tie(point, normal, radius, bob_tree):
     star.data.update()
 
 
-def add_piece(name, source, keep, mirror_only, target_skin, tree, material, line, body_tree=None, bob=None):
+def add_piece(name, source, keep, mirror_only, target_skin, tree, material, body_tree=None, bob=None):
     hair, face, others = import_sample(source)
     source_skin = skin_points(face, SKIN_SOURCE_SLOT)
     verts, faces, labels, across, uvs = take_hair(hair, keep)
@@ -812,7 +813,7 @@ def add_piece(name, source, keep, mirror_only, target_skin, tree, material, line
         ob.data.attributes.new("under", "FLOAT", "POINT").data.foreach_set("value", under.astype(np.float32))
         print("hair_bob under-layer points", int(under.sum()), "of", len(under))
     print(name, "verts", len(verts), "pieces", inv.max() + 1, "scale", round(float(s), 4), "pushed out", moved)
-    mod = mt.add_outline(ob, line, HULL)
+    mod = mt.add_outline(ob, HULL)
     mod.vertex_group = "outline_w"
     mod.thickness_vertex_group = 0.0
     return ob, verts, inv, placement
@@ -841,12 +842,11 @@ def main():
     tree = head_tree(body, face)
     target_skin = skin_points(face, "face_skin")
     material = hair_material((target_skin.min(0) + target_skin.max(0)) / 2)
-    line = mt.outline_material("outline_hair", pal.HAIR_LINE)
-    bob, verts, inv, _ = add_piece("hair_bob", BOB_SOURCE, keep_bob, False, target_skin, tree, material, line)
+    bob, verts, inv, _ = add_piece("hair_bob", BOB_SOURCE, keep_bob, False, target_skin, tree, material)
     paint_strip(bob, verts, inv)
     bpy.context.view_layer.update()
     _, _, _, (tie_point, normal, radius, bob_tree, chain_t) = add_piece(
-        "hair_ponytail", PONY_SOURCE, keep_pony, True, target_skin, tree, material, line, body_collider(body), bob
+        "hair_ponytail", PONY_SOURCE, keep_pony, True, target_skin, tree, material, body_collider(body), bob
     )
     add_tie(tie_point, normal, radius, bob_tree)
     pony = bpy.data.objects["hair_ponytail"]

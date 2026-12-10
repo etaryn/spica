@@ -28,8 +28,6 @@ to the reel formats. Nothing below blocks a reel. Each item needs Ethan's yes be
 
 ## Later phases
 
-- **Outlines** (`o2-polish.md` item 3): about half the width, tinted toward each surface, none down the neck. Not yet
-  built. Items 1, 2 and 4 there are done; 5 and 6 (hoodie, lip crease) are gone with the parka and the new mouth.
 - **Parka physics:** hem swing on its 22 hem chains (`o2-parka.md`); clothes work waits for a later phase.
 - **Head tilt per emotion and gesture beat offsets** come with gestures.
 - **Before she is public:** the VRoid sample re-export (modification and commercial use) is still needed

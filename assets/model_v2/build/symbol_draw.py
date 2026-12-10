@@ -63,10 +63,11 @@ KIRA = ((-0.25, 0.3, 0.75), (0.35, -0.35, 0.3))  # sparkles: offset across, offs
 GURU = (1.1, 3, 0.13)  # swirl: its pale ground's radius, its turns, its stroke, in iris radii
 
 
-def hau(p, eyes, r):
-    """> <: a chevron over each closed lid, pointing to her nose."""
+def hau(p, eyes, r, shut):
+    """> <: a chevron on each closed lid, centred on her shut lash line, pointing to her nose."""
     w, h, s = (v * r for v in HAU)
-    for side, (x, z) in eyes.items():
+    for side, (x, _) in eyes.items():
+        z = shut[side]
         point = -1 if side == "L" else 1  # her left eye sits at +x, so its chevron points toward -x, her nose
         tip = (x + point * w / 2, z)
         p.stroke([(x - point * w / 2, z + h / 2), tip, (x - point * w / 2, z - h / 2)], s, "#" + pal.EYE_SYMBOL_LINE)
@@ -77,14 +78,14 @@ def star(p, x, z, size):
     p.poly([(x, z + size), (x + k, z + k), (x + size, z), (x + k, z - k), (x, z - size), (x - k, z - k), (x - size, z), (x - k, z + k)], "#" + pal.EYE_SYMBOL_LIGHT)
 
 
-def kirakira(p, eyes, r):
+def kirakira(p, eyes, r, shut):
     """Sparkle eyes: a large and a small four-point star in each iris."""
     for x, z in eyes.values():
         for dx, dz, size in KIRA:
             star(p, x + dx * r, z + dz * r, size * r)
 
 
-def guruguru(p, eyes, r):
+def guruguru(p, eyes, r, shut):
     """Swirl eyes: a pale ground over each eye with a spiral on it."""
     ground, turns, s = GURU
     for x, z in eyes.values():
@@ -103,6 +104,6 @@ if __name__ == "__main__":
     measured = json.loads((OUT / "eye_patch.json").read_text())
     for name, draw in EYE_DRAWINGS.items():
         pic = EyePic(measured["rect"])
-        draw(pic, measured["eyes"], measured["iris"])
+        draw(pic, measured["eyes"], measured["iris"], measured["shut"])
         pic.final().save(OUT / (name + "_eyes.png"))
     print("DREW", len(BLUSHES), "skin pictures,", len(EYE_DRAWINGS), "eye pictures")

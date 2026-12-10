@@ -48,7 +48,7 @@ def tattoo_gap():
 face_expr2.use("neutral")
 bpy.context.view_layer.update()
 rest = tattoo_gap()
-for expression in ("boo", "smile_3"):
+for expression in ("angry", "excited"):
     face_expr2.use(expression)
     rp.apply(arm, "head_turn")
     bpy.context.view_layer.update()

@@ -2,7 +2,7 @@
 # and sixteen named faces that play as beats within an emotion or as reactions. Each is an upper half (eyes, brows,
 # cheeks) and a mouth half, shape key -> percent, plus the symbols shown with it and her iris brightness. Every mouth
 # that does not open carries Fcl_MTH_Close, so her lips meet; the mouths are MOUTHS and VISEMES, fitted to Rin.
-# Starting values, matched by eye to Rin's captures; Ethan picks at the face sheets.
+# Happy and relaxed are matched to Rin's captures; the other emotions are drawn from their meaning (Ethan's picks).
 #     import face_recipes as fr; fr.EMOTIONS["happy"]
 import face_parts
 
@@ -31,40 +31,37 @@ SMALL_O = {"Fcl_MTH_A": 12, "Fcl_MTH_U": 30, "Fcl_MTH_O": 24, **T}
 
 EMOTIONS = {
     "neutral": {"upper": {"Fcl_EYE_Close": 20}, "mouth": MOUTHS["rest"]},
-    "happy": {"upper": {"Eye_Spread": 22, "Eye_Fun": 16, "eyeSquint+LowerUp_L": 16, "eyeSquint+LowerUp_R": 16, "Highlight_Big": 55, "Brow_Joy": 22}, "mouth": MOUTHS["smile"]},
+    "happy": {"upper": {"Fcl_EYE_Close": 25, "Eye_Fun": 20, "eyeSquint+LowerUp_L": 16, "eyeSquint+LowerUp_R": 16, "Brow_Joy": 15}, "mouth": MOUTHS["smile"]},
     "sad": {"upper": {"Brow_Sorrow": 70, "Fcl_EYE_Close": 30, "Gaze_Down": 30}, "mouth": MOUTHS["pout"]},
     "angry": {"upper": {"Fcl_EYE_Close": 14, "Eye_Angry": 130, "browDownLeft": 72, "browDownRight": 72, "Brow_Tilt": 46}, "mouth": MOUTHS["pout"]},
-    "relaxed": {"upper": {"Fcl_EYE_Close": 45, "Brow_Joy": 20, "browInnerUp": 10}, "mouth": MOUTHS["smile"]},
+    "relaxed": {"upper": {"Fcl_EYE_Close": 40, "Gaze_Down": 10, "Brow_Joy": 12}, "mouth": {"Fcl_MTH_Close": 100, "mouthSmile": 20, **T}},
     "surprised": {"upper": {"Eye_Spread": 78, "Eye_Surprised": 36, "Brow_Surprised": 60}, "mouth": SMALL_O},
     "excited": {"upper": {"Eye_Spread": 40, "Highlight_Big": 100, "Brow_Joy": 30, "browInnerUp": 20}, "mouth": OPEN_SMILE},
     "concerned": {"upper": {"Brow_Sorrow": 55, "browInnerUp": 40, "Fcl_EYE_Close": 15}, "mouth": {"Fcl_MTH_Close": 100, "mouthFrown": 30, "Fcl_MTH_Small": 25, **T}},
     "flustered": {"upper": {"Eye_Spread": 26, "Eye_Sorrow": 46, "Gaze_Down": 20, "browInnerUp": 46}, "mouth": MOUTHS["pout"], "symbols": ["blush"]},
 }
 
-NAMED = {
-    "smile_1": {"upper": {"Eye_Joy": 100, "Brow_Joy": 26}, "mouth": MOUTHS["smile"]},
-    "zito_joy": {"upper": {"Fcl_EYE_Close": 50, "Eye_UpperLid_In_L": 60, "Eye_UpperLid_In_R": 60, "Brow_Joy": 15}, "mouth": MOUTHS["smile"]},
-    "kirakira": {"upper": {"Eye_Spread": 40, "Brow_Joy": 30}, "mouth": OPEN_SMILE, "symbols": ["kirakira"]},
-    "surprised_1": {"upper": {"Eye_Surprised": 128, "Eye_Iris_Size": 24, "Brow_Surprised": 82}, "mouth": SMALL_O},
-    "kyoton": {"upper": {"Eye_Spread": 50, "Eye_Iris_Size": -14, "browOuterUpLeft": 30}, "mouth": {"Fcl_MTH_Close": 100, "Fcl_MTH_Small": 40, **T}},
-    "cheeks": {"upper": {"cheekPuff": 80, "Fcl_EYE_Close": 20, "browInnerUp": 26}, "mouth": MOUTHS["pout"], "symbols": ["blush"]},
-    "shy_3": {"upper": {"Fcl_EYE_Close": 28, "Gaze_Down": 60, "Gaze_R": 30, "Brow_Sorrow": 28}, "mouth": MOUTHS["smile"], "symbols": ["blush_light"]},
-    "nagomi_1": {"upper": {"eyeBlink": 100, "browInnerUp": 20}, "mouth": MOUTHS["smile"]},
-    "nagomi_2": {"upper": {"Fcl_EYE_Close": 60, "Brow_Joy": 15}, "mouth": {"Fcl_MTH_Close": 100, "mouthSmile": 20, **T}},
-    "boo": {"upper": {"cheekPuff": 120, "browDownLeft": 30, "browDownRight": 30, "Fcl_EYE_Close": 16}, "mouth": MOUTHS["pout"]},
-    "hau_joy": {"upper": {"eyeBlink": 100, "Brow_Joy": 30}, "mouth": OPEN_SMILE, "symbols": ["hau"]},
-    "hau_sad": {"upper": {"eyeBlink": 100, "Brow_Sorrow": 60}, "mouth": {**VISEMES["ih"], "mouthFrown": 50}, "symbols": ["hau"]},
-    "doya_1": {"upper": {"Fcl_EYE_Close": 40, "browOuterUpLeft": 38, "browOuterUpRight": 38}, "mouth": {"Fcl_MTH_Close": 100, "mouthSmile": 34, "mouthSmileLeft": 40, **T}},
-    "guruguru": {"upper": {"Eye_Spread": 30, "Eye_Highlight_Hide": 100, "Brow_Sorrow": 40}, "mouth": {"Fcl_MTH_A": 15, "Fcl_MTH_U": 30, "mouthFrown": 40, **T}, "symbols": ["guruguru"]},
-    "wink_2": {"upper": {"Fcl_EYE_Close_L": 100, "Brow_Joy": 20}, "mouth": MOUTHS["smile"], "blink": False},
-    "smile_3": {"upper": {"Eye_Joy": 100, "Brow_Joy": 30}, "mouth": OPEN_SMILE},
-}
+# Rin's named faces, empty until Ethan draws them: Rin's page never showed them, and an empty face is better than one
+# that doesn't fit. An empty face is skipped wherever it is asked for (a beat, a reaction, a reel's accent): she stays
+# on her emotion. Drawing one in switches it on everywhere; its name is already in the seam.
+NAMED = {name: None for name in (
+    "smile_1", "zito_joy", "kirakira", "surprised_1", "kyoton", "cheeks", "shy_3", "nagomi_1", "nagomi_2", "boo",
+    "hau_joy", "hau_sad", "doya_1", "guruguru", "wink_2", "smile_3",
+)}
 
 PRESETS = {name: EMOTIONS[name] for name in ("happy", "angry", "sad", "relaxed", "surprised")}  # the VRM presets, for viewers that only read those
 
 
 def recipe(name):
-    return EMOTIONS.get(name) or NAMED.get(name) or PRESETS[name]
+    r = EMOTIONS.get(name) or NAMED.get(name) or PRESETS.get(name)
+    if r is None:
+        raise KeyError(name + (" is empty until it is drawn" if name in NAMED else " is no face"))
+    return r
+
+
+def playable(name):
+    """A face that shows something: every emotion, and the named faces drawn so far."""
+    return name in EMOTIONS or NAMED.get(name) is not None
 
 
 def closure(name):

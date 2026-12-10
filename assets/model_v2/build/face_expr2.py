@@ -7,7 +7,7 @@ import bpy
 import face_parts
 import face_recipes
 
-NAMES = list(face_recipes.EMOTIONS) + list(face_recipes.NAMED)
+NAMES = [n for n in list(face_recipes.EMOTIONS) + list(face_recipes.NAMED) if face_recipes.playable(n)]  # the faces that show something
 MOUTH = "N00_000_00_FaceMouth_00_FACE"
 FOLLOWERS = ("face_outline", "accent_tattoo")  # meshes that carry her face's keys
 IRIS_SLOT = 1

@@ -10,6 +10,8 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import face_expr2
@@ -23,7 +25,8 @@ SKIN = {  # symbol: (picture on her face's UVs, strength)
     "blush_light": ("s2_blush_light_uv.png", 1.0),
     "flush": ("s2_flush_uv.png", 1.0),
 }
-EYES = {"hau": "hau_eyes.png", "kirakira": "kirakira_eyes.png", "guruguru": "guruguru_eyes.png"}  # symbol: its picture on the eye patch
+EYES = {"hau": ("hau_eyes.png", True), "kirakira": ("kirakira_eyes.png", False), "guruguru": ("guruguru_eyes.png", False)}  # symbol: its picture on the eye patch, and whether it lies over her closed lids
+CLOSED_LIFT = 0.0015  # metres in front of her closed lids, as the eye patch sits over her open eyes
 
 
 def picture(name):
@@ -103,7 +106,33 @@ def skin_symbol(name, file, strength):
     print("SYMBOL", name, len(me.polygons), "faces")
 
 
-def eye_symbol(name, file):
+def over_closed_lids(ob):
+    """Brings a copy of the eye patch forward to lie over her closed lids, which stand in front of the open eye it was
+    cast onto: the face's surface with her eyes shut, ray cast as the patch itself was."""
+    face = bpy.data.objects["Face"]
+    keys = face.data.shape_keys.key_blocks
+    before = {k.name: k.value for k in keys}
+    for k in keys[1:]:
+        k.value = 0.0
+    keys["eyeBlink"].value = 1.0
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    tree = BVHTree.FromObject(face.evaluated_get(dg), dg)  # in the face's own space
+    to_face = face.matrix_world.inverted() @ ob.matrix_world
+    back = to_face.inverted()
+    moved = 0
+    for v in ob.data.vertices:
+        p = to_face @ v.co
+        hit = tree.ray_cast(Vector((p.x, p.y - 1.0, p.z)), Vector((0, 1, 0)))[0]
+        if hit is not None and hit.y - CLOSED_LIFT < p.y:
+            v.co = back @ Vector((p.x, hit.y - CLOSED_LIFT, p.z))
+            moved += 1
+    for k in keys:
+        k.value = before[k.name]
+    return moved
+
+
+def eye_symbol(name, file, closed):
     src = bpy.data.objects["eye_patch"]
     ob = src.copy()
     ob.data = src.data.copy()
@@ -112,7 +141,8 @@ def eye_symbol(name, file):
     ob.data.materials.clear()
     ob.data.materials.append(material(name, picture(file), 1.0))
     ob.hide_render = True
-    print("SYMBOL", name, len(ob.data.polygons), "faces")
+    moved = over_closed_lids(ob) if closed else 0
+    print("SYMBOL", name, len(ob.data.polygons), "faces", moved, "brought over her closed lids")
 
 
 def main():
@@ -122,8 +152,8 @@ def main():
             bpy.data.meshes.remove(old.data)
     for name, (file, strength) in SKIN.items():
         skin_symbol(name, file, strength)
-    for name, file in EYES.items():
-        eye_symbol(name, file)
+    for name, (file, closed) in EYES.items():
+        eye_symbol(name, file, closed)
     face_expr2.use("neutral")
     bpy.ops.wm.save_mainfile()
 

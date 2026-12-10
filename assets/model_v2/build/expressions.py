@@ -141,6 +141,18 @@ def add_iris_dim(face):
     t.links.new(pick(mix.outputs, "Result_Color"), emit.inputs["Color"])
 
 
+def shut_lines(face, eyes):
+    """Where her lash line sits with her eyes shut, under each eye's middle: the > < are drawn on it."""
+    shut = vf.key_positions(face.data, "eyeBlink")
+    line = {i for i, m in enumerate(face.data.materials) if "FaceEyeline" in m.name}
+    verts = sorted({v for p in face.data.polygons if p.material_index in line for v in p.vertices})
+    out = {}
+    for side, (x, _) in eyes.items():
+        near = [shut[v] for v in verts if abs(shut[v][0] - x) < 0.004]
+        out[side] = float(np.mean([p[2] for p in near]))
+    return out
+
+
 def add_eye_patch(face, arm):
     """A thin patch over her eyes and the skin round them, for the symbols drawn over her eyes (> <, sparkles, swirls). It draws over her eye layers, and writes where her eyes sit on it, for the drawing."""
     base = vf.key_positions(face.data, "Basis")
@@ -197,7 +209,7 @@ def add_eye_patch(face, arm):
     left, right = iris[iris[:, 0] > 0], iris[iris[:, 0] < 0]
     eyes = {"L": [float(left[:, 0].mean()), float(left[:, 2].mean())], "R": [float(right[:, 0].mean()), float(right[:, 2].mean())]}
     TEX.mkdir(parents=True, exist_ok=True)
-    measured = {"rect": list(rect), "eyes": eyes, "iris": float(left[:, 0].max() - left[:, 0].min()) / 2}
+    measured = {"rect": list(rect), "eyes": eyes, "iris": float(left[:, 0].max() - left[:, 0].min()) / 2, "shut": shut_lines(face, eyes)}
     (TEX / "eye_patch.json").write_text(json.dumps(measured), newline="\n")
 
 

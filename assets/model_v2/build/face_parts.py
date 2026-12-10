@@ -18,7 +18,8 @@ CLOSURE = {
     "Eye_Sorrow": 0.4, "Fcl_EYE_Sorrow": 0.4, "Eye_Angry": 0.35, "Fcl_EYE_Angry": 0.35,
     "eyeSquintLeft": 0.15, "eyeSquintRight": 0.15,
 }
-SYMBOLS = {"blush", "blush_light", "flush", "tears_teary", "tears_weeping", "tears_cry", "pale"}  # objects, not keys
+SYMBOLS = {"blush", "blush_light", "flush", "hau", "kirakira", "guruguru"}  # objects, not keys
+EYE_SYMBOLS = {"hau", "kirakira", "guruguru"}  # drawn over her eyes: a face showing one never blinks
 OPENS = {"Fcl_MTH_A", "Fcl_MTH_I", "Fcl_MTH_U", "Fcl_MTH_E", "Fcl_MTH_O", "Mouth_A", "Mouth_I", "Mouth_U", "Mouth_E",
          "Mouth_O", "Mouth_Joy", "Mouth_Surprised", "Mouth_Large", "jawOpen", "tongueOut", "Fcl_MTH_Large",
          "Fcl_MTH_Joy"}

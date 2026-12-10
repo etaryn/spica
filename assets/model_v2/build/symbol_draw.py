@@ -1,6 +1,6 @@
-# Draws the pictures her face symbols are made from (face_symbols.py): colour on her skin (blush, flush, the frightened
-# shadow, crying streams) and the water in her eyes, fitted to her lids. The blushes are her base blush's own soft patches
-# (blush_shape.py), only stronger, so a blushing face deepens the pink where it already is. Run expr2_lids.py in Blender first.
+# Draws the pictures her face symbols are made from (face_symbols.py): the blushes on her skin, and the symbols over
+# her eyes (> <, sparkles, swirls) on the eye patch, placed where expressions.py measured her eyes. The blushes are her
+# base blush's own soft patches (blush_shape.py), only stronger, so a blushing face deepens the pink where it already is.
 # Run outside Blender: python -I assets/model_v2/build/symbol_draw.py   -> assets/model/tex/face/set2/
 import importlib.util
 import json
@@ -24,9 +24,6 @@ _spec.loader.exec_module(pal)
 # How much each blushing symbol covers her skin where its fade would peak, laid over her base blush (0.54 of the same).
 BLUSHES = {"s2_blush_light": 0.55, "s2_flush": 0.75, "s2_blush": 0.95}
 UV_SIZE = 1024  # her face skin's texture size
-WATER = "#9CE6FF"  # every tear is this one flat, solid colour
-TEARS_START = 1.4615  # inside the opening of her eye, below her upper lid, so no tear on her skin has a visible top
-WEEP_X, WEEP_TOP, WEEP_END, WEEP_RADIUS, WEEP_STRIP = 0.0535, 1.445, 1.3975, 0.0092, 0.0053  # the long tear in her own measurements: near the outer corner of her eye (0.066), starting inside the opening, ending over part of her star
 
 
 def blush_uv(strength):
@@ -38,44 +35,8 @@ def blush_uv(strength):
     return Image.fromarray(out, "RGBA")
 
 
-def fright_uv():
-    """The shadow over her upper face when she is frightened: flat navy down to an uneven edge under her eyes. Worked out on the skin itself, so it reaches her hairline."""
-    m = np.load(d.UVMAP)
-    x, z = m[..., 0], m[..., 1]
-    edge = 1.4375 + 0.0028 * np.sin(x * 190) + 0.0014 * np.sin(x * 470 + 1)
-    on = (np.isfinite(x) & np.isfinite(z) & (np.nan_to_num(z) > np.nan_to_num(edge))).astype(np.float32)
-    n = on.shape[0] // 2
-    alpha = on.reshape(n, 2, n, 2).mean(axis=(1, 3))
-    out = np.zeros((n, n, 4), np.uint8)
-    out[..., :3] = (52, 62, 196)
-    out[..., 3] = (alpha * 255 + 0.5).astype(np.uint8)
-    return Image.fromarray(np.flipud(out), "RGBA")
-
-
-def streams(p):
-    """Crying: two flowing ribbons of water, flat and solid, starting inside the opening of her eye so her lashes cover where they begin, and running to her jaw."""
-    n = 60
-    for s in (-1, 1):
-        left, right = [], []
-        for i in range(n + 1):
-            t = i / n
-            z = TEARS_START + (d.Z0 - TEARS_START) * t
-            sway = 0.0016 * math.sin(t * 7.5 + s) + 0.0007 * math.sin(t * 19 + 2 * s)
-            w = 0.0190 + (0.0120 - 0.0190) * t + 0.0009 * math.sin(t * 13 + s)
-            x = s * d.TEAR_X + sway
-            left.append((x - w / 2, z))
-            right.append((x + w / 2, z))
-        p.poly(left + right[::-1], WATER)
-
-
-def droopy(p):
-    """Between teary and crying: one long tear on the side of her star, from inside her eye to a round end that partly covers the star."""
-    p.stroke([(WEEP_X, WEEP_TOP), (WEEP_X, WEEP_END)], WEEP_STRIP, WATER)
-    p.ell(WEEP_X, WEEP_END, WEEP_RADIUS, WEEP_RADIUS, WATER)
-
-
-class WaterPic(d.Pic):
-    """A picture of the water patch over her eyes, in her own measured coordinates."""
+class EyePic(d.Pic):
+    """A picture of the eye patch, in her own measured coordinates."""
 
     def __init__(self, rect):
         self.rect = rect
@@ -87,7 +48,7 @@ class WaterPic(d.Pic):
         return ((x - self.rect[0]) / d.PX * d.SS, (self.rect[3] - z) / d.PX * d.SS)
 
     def group(self, fn, alpha):
-        top = WaterPic(self.rect)
+        top = EyePic(self.rect)
         fn(top)
         top.im.putalpha(top.im.getchannel("A").point(lambda v: v * alpha // 255))
         self.im = Image.alpha_composite(self.im, top.im)
@@ -97,40 +58,51 @@ class WaterPic(d.Pic):
         return self.im.convert("RGBa").resize((self.w, self.h), Image.BOX).convert("RGBA")
 
 
-def along(chain, n=60):
-    """The lid line, evenly spaced from the corner by her nose (0) to the outer corner (1)."""
-    a = np.array(chain, float)
-    lengths = np.r_[0, np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1))]
-    t = np.linspace(0, lengths[-1], n + 1)
-    return np.c_[np.interp(t, lengths, a[:, 0]), np.interp(t, lengths, a[:, 1])]
+HAU = (1.5, 1.0, 0.16)  # > <: width and height across her eye, and the stroke, in iris radii
+KIRA = ((-0.25, 0.3, 0.75), (0.35, -0.35, 0.3))  # sparkles: offset across, offset up, size, in iris radii
+GURU = (1.1, 3, 0.13)  # swirl: its pale ground's radius, its turns, its stroke, in iris radii
 
 
-def droplet_on_lid(p, chain, half_width, half_height, drop, out):
-    """One flat solid droplet at the outer corner of a lower lid."""
-    line = along(chain)
-    x, z = line[-1]
-    p.ell(float(x) + (1 if line[-1, 0] > line[0, 0] else -1) * out, float(z) - drop, half_width, half_height, WATER)
+def hau(p, eyes, r):
+    """> <: a chevron over each closed lid, pointing to her nose."""
+    w, h, s = (v * r for v in HAU)
+    for side, (x, z) in eyes.items():
+        point = -1 if side == "L" else 1  # her left eye sits at +x, so its chevron points toward -x, her nose
+        tip = (x + point * w / 2, z)
+        p.stroke([(x - point * w / 2, z + h / 2), tip, (x - point * w / 2, z - h / 2)], s, "#" + pal.EYE_SYMBOL_LINE)
 
 
-# half width, half height, how far below the corner, how far outward
-DROPLETS = {"teary": (0.0110, 0.0080, 0.0030, 0.0025)}
+def star(p, x, z, size):
+    k = 0.22 * size  # the waist of a four-point sparkle
+    p.poly([(x, z + size), (x + k, z + k), (x + size, z), (x + k, z - k), (x, z - size), (x - k, z - k), (x - size, z), (x - k, z + k)], "#" + pal.EYE_SYMBOL_LIGHT)
 
+
+def kirakira(p, eyes, r):
+    """Sparkle eyes: a large and a small four-point star in each iris."""
+    for x, z in eyes.values():
+        for dx, dz, size in KIRA:
+            star(p, x + dx * r, z + dz * r, size * r)
+
+
+def guruguru(p, eyes, r):
+    """Swirl eyes: a pale ground over each eye with a spiral on it."""
+    ground, turns, s = GURU
+    for x, z in eyes.values():
+        g = ground * r
+        p.ell(x, z, g, g, "#" + pal.EYE_SYMBOL_LIGHT)
+        end = turns * 2 * math.pi
+        p.stroke([(x + 0.9 * g * t / end * math.cos(t), z + 0.9 * g * t / end * math.sin(t)) for t in np.linspace(0, end, 240)], s * r, "#" + pal.EYE_SYMBOL_LINE)
+
+
+EYE_DRAWINGS = {"hau": hau, "kirakira": kirakira, "guruguru": guruguru}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for name, strength in BLUSHES.items():
         blush_uv(strength).save(OUT / (name + "_uv.png"))
-    pic = d.Pic()
-    streams(pic)  # crying: the flush with the streams over it
-    Image.alpha_composite(blush_uv(BLUSHES["s2_flush"]), d.to_uv(pic.final()).convert("RGBA")).save(OUT / "s2_cry_uv.png")
-    fright_uv().save(OUT / "s2_fright_uv.png")
-    measured = json.loads((OUT / "lids.json").read_text())
-    for name, size in DROPLETS.items():
-        pic = WaterPic(measured["rect"])
-        for letter in "LR":
-            droplet_on_lid(pic, measured["lids"][name][letter], *size)
-        pic.final().save(OUT / (name + "_water.png"))
-    pic = WaterPic(measured["rect"])
-    droopy(pic)
-    pic.final().save(OUT / "weeping_water.png")
-    print("DREW", len(BLUSHES) + 2, "skin pictures,", len(DROPLETS) + 1, "water pictures")
+    measured = json.loads((OUT / "eye_patch.json").read_text())
+    for name, draw in EYE_DRAWINGS.items():
+        pic = EyePic(measured["rect"])
+        draw(pic, measured["eyes"], measured["iris"])
+        pic.final().save(OUT / (name + "_eyes.png"))
+    print("DREW", len(BLUSHES), "skin pictures,", len(EYE_DRAWINGS), "eye pictures")

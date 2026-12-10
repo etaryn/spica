@@ -1,5 +1,6 @@
-# Gives v2 v1's expressions: all its shape keys and its finished mouth, her painted skin and eyes, and the water patch her tears are drawn on. Runs on spica-v2-drape.blend, saves spica-v2.blend.
+# Gives v2 v1's expressions: all its shape keys and its finished mouth, her painted skin and eyes, and the patch her eye symbols are drawn on. Runs on spica-v2-drape.blend, saves spica-v2.blend.
 # The two faces match point for point, so each key is v1's offset, resized to her head.
+import json
 import sys
 from pathlib import Path
 
@@ -22,9 +23,10 @@ GAZE_DEGREES, HIGHLIGHT_GROWTH = 20, 0.5  # how far a gaze key at 100 turns her 
 EYE_DEPTH = 0.025  # how far behind the iris her eye turns from: the sample's eye bones sit on the iris itself
 SIDES = (1, -1)
 IRIS_SLOT, HIGHLIGHT_SLOT, WHITE_SLOT = 1, 2, 4
-WATER_WIDER, WATER_BELOW, WATER_ABOVE, WATER_NOSE = 0.032, 0.060, 0.026, 0.006  # how far the water patch reaches round her eyes, in metres
-WATER_STEP, WATER_LIFT, WATER_SMOOTH = 0.0012, 0.0015, 3  # its grid; its gap in front of her; rounds of smoothing
-WATER_LAYERS = (("accent_water", -0.05), ("accent_water_back", 0.05))  # a patch sorts by where its origin sits: forward it draws over her eye layers, back it stays under them while still covering her star
+PATCH_WIDER, PATCH_BELOW, PATCH_ABOVE, PATCH_NOSE = 0.032, 0.060, 0.026, 0.006  # how far the eye patch reaches round her eyes, in metres
+PATCH_STEP, PATCH_LIFT, PATCH_SMOOTH = 0.0012, 0.0015, 3  # its grid; its gap in front of her; rounds of smoothing
+PATCH_FORWARD = -0.05  # a patch sorts by where its origin sits: forward, it draws over her eye layers
+TEX = Path(__file__).resolve().parent.parent.parent / "model" / "tex" / "face" / "set2"  # where the eye pictures are drawn
 
 
 def nearest_map(points, source):
@@ -139,18 +141,18 @@ def add_iris_dim(face):
     t.links.new(pick(mix.outputs, "Result_Color"), emit.inputs["Color"])
 
 
-def add_water(face, arm):
-    """A thin patch over her eyes and the skin round them, for water drawn to fit her lids. It draws over her eye layers, so the water can climb over her iris."""
+def add_eye_patch(face, arm):
+    """A thin patch over her eyes and the skin round them, for the symbols drawn over her eyes (> <, sparkles, swirls). It draws over her eye layers, and writes where her eyes sit on it, for the drawing."""
     base = vf.key_positions(face.data, "Basis")
     slots = np.zeros(len(base), int) - 1
     polys = [list(p.vertices) for p in face.data.polygons if p.material_index in (IRIS_SLOT, WHITE_SLOT, vf.SKIN_SLOT)]
     for p in face.data.polygons:
         slots[list(p.vertices)] = p.material_index
     iris = base[slots == IRIS_SLOT]
-    half, middle = float(np.abs(iris[:, 0]).max()) + WATER_WIDER, float(iris[:, 2].mean())
-    rect = (-half, half, middle - WATER_BELOW, middle + WATER_ABOVE)
+    half, middle = float(np.abs(iris[:, 0]).max()) + PATCH_WIDER, float(iris[:, 2].mean())
+    rect = (-half, half, middle - PATCH_BELOW, middle + PATCH_ABOVE)
     tree = BVHTree.FromPolygons(base.tolist(), polys, all_triangles=False)
-    nx, nz = round(2 * half / WATER_STEP), round((WATER_BELOW + WATER_ABOVE) / WATER_STEP)
+    nx, nz = round(2 * half / PATCH_STEP), round((PATCH_BELOW + PATCH_ABOVE) / PATCH_STEP)
     xs, zs = np.linspace(rect[0], rect[1], nx + 1), np.linspace(rect[2], rect[3], nz + 1)
     depth = np.full((nx + 1, nz + 1), np.nan)
     for i, x in enumerate(xs.tolist()):
@@ -158,13 +160,13 @@ def add_water(face, arm):
             hit = tree.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))[0]
             if hit is not None:
                 depth[i, j] = hit.y
-    for _ in range(WATER_SMOOTH):  # never behind the surface under it
+    for _ in range(PATCH_SMOOTH):  # never behind the surface under it
         padded = np.pad(depth, 1, constant_values=np.nan)
         near = np.stack([padded[:-2, 1:-1], padded[2:, 1:-1], padded[1:-1, :-2], padded[1:-1, 2:], depth])
         depth = np.where(np.isnan(depth), np.nan, np.minimum(depth, np.nanmean(near, axis=0)))
     index = lambda i, j: i * (nz + 1) + j
-    faces = [(index(i, j), index(i, j + 1), index(i + 1, j + 1), index(i + 1, j)) for i in range(nx) for j in range(nz) if not np.isnan(depth[i : i + 2, j : j + 2]).any() and min(abs(xs[i]), abs(xs[i + 1])) > WATER_NOSE]
-    m = bpy.data.materials.new("water")
+    faces = [(index(i, j), index(i, j + 1), index(i + 1, j + 1), index(i + 1, j)) for i in range(nx) for j in range(nz) if not np.isnan(depth[i : i + 2, j : j + 2]).any() and min(abs(xs[i]), abs(xs[i + 1])) > PATCH_NOSE]
+    m = bpy.data.materials.new("eye_patch")
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
@@ -177,21 +179,26 @@ def add_water(face, arm):
     t.links.new(mix.outputs["Shader"], out.inputs["Surface"])
     m.surface_render_method = "BLENDED"
     m.use_fake_user = True
-    for name, origin in WATER_LAYERS:
-        verts = [(float(x), float(depth[i, j]) - WATER_LIFT - origin if not np.isnan(depth[i, j]) else 0.0, float(zs[j])) for i, x in enumerate(xs) for j in range(nz + 1)]
-        me = bpy.data.meshes.new(name)
-        me.from_pydata(verts, [], faces)
-        uv = me.uv_layers.new(name="UVMap")
-        for loop in me.loops:
-            x, _, z = verts[loop.vertex_index]
-            uv.data[loop.index].uv = ((x - rect[0]) / (rect[1] - rect[0]), (z - rect[2]) / (rect[3] - rect[2]))
-        me.materials.append(m)
-        ob = bpy.data.objects.new(name, me)
-        face.users_collection[0].objects.link(ob)
-        ob.location = (0, origin, 0)
-        ob["water_patch"] = list(rect)
-        ob.hide_render = True
-        rig.rigid(ob, arm, "J_Bip_C_Head")
+    name, origin = "eye_patch", PATCH_FORWARD
+    verts = [(float(x), float(depth[i, j]) - PATCH_LIFT - origin if not np.isnan(depth[i, j]) else 0.0, float(zs[j])) for i, x in enumerate(xs) for j in range(nz + 1)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    uv = me.uv_layers.new(name="UVMap")
+    for loop in me.loops:
+        x, _, z = verts[loop.vertex_index]
+        uv.data[loop.index].uv = ((x - rect[0]) / (rect[1] - rect[0]), (z - rect[2]) / (rect[3] - rect[2]))
+    me.materials.append(m)
+    ob = bpy.data.objects.new(name, me)
+    face.users_collection[0].objects.link(ob)
+    ob.location = (0, origin, 0)
+    ob["eye_patch"] = list(rect)
+    ob.hide_render = True
+    rig.rigid(ob, arm, "J_Bip_C_Head")
+    left, right = iris[iris[:, 0] > 0], iris[iris[:, 0] < 0]
+    eyes = {"L": [float(left[:, 0].mean()), float(left[:, 2].mean())], "R": [float(right[:, 0].mean()), float(right[:, 2].mean())]}
+    TEX.mkdir(parents=True, exist_ok=True)
+    measured = {"rect": list(rect), "eyes": eyes, "iris": float(left[:, 0].max() - left[:, 0].min()) / 2}
+    (TEX / "eye_patch.json").write_text(json.dumps(measured), newline="\n")
 
 
 def bring_materials():
@@ -220,7 +227,7 @@ def main():
     mouth_paint.paint(mouth, face)
     skin_paint.paint(face)
     eye_paint.paint()
-    add_water(face, bpy.data.objects["Armature"])
+    add_eye_patch(face, bpy.data.objects["Armature"])
     face_expr2.use("rest")
     print("EXPR keys", len(face.data.shape_keys.key_blocks))
     bpy.ops.wm.save_as_mainfile(filepath=str(bm.ROOT / "spica-v2.blend"))

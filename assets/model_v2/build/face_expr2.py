@@ -11,7 +11,6 @@ NAMES = list(face_recipes.RECIPES)
 MOUTH = "N00_000_00_FaceMouth_00_FACE"
 FOLLOWERS = ("face_outline", "accent_tattoo")  # meshes that carry her face's keys
 IRIS_SLOT = 1
-WATER_SOURCES = ("accent_water", "accent_water_back")  # the patches the tear symbols are copied from
 
 
 def set_iris(value):
@@ -35,8 +34,6 @@ def use(name):
         if ob is not None and ob.data.shape_keys:
             set_keys(ob, want)
     face.material_slots[0].material = bpy.data.materials[MOUTH]
-    for source in WATER_SOURCES:
-        bpy.data.objects[source].hide_render = True
     for symbol in face_parts.SYMBOLS:
         ob = bpy.data.objects.get(symbol)  # missing only while the build has not made them yet
         if ob is not None:

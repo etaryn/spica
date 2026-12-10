@@ -21,7 +21,6 @@ for stage in "head shoulders" "shoulders clothes" "clothes hair" "hair accents" 
   set -- $stage
   step "$B" -b "$ROOT/spica-v2-$1.blend" --python-exit-code 1 -P "$ROOT/build/$2.py"
 done
-step "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/expr2_lids.py"
 step python -I "$ROOT/build/symbol_draw.py"
 step "$B" -b "$ROOT/spica-v2.blend" --python-exit-code 1 -P "$ROOT/build/face_symbols.py"
 rm -f "$R"/views/*.png "$R/full.png" "$R/legs.png"  # a picture still open in a viewer would block the save

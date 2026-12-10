@@ -6,7 +6,7 @@ F="$ROOT/spica-v2.blend"
 R="$ROOT/renders/rig"
 "$B" -b "$ROOT/spica-v2-accents.blend" --python-exit-code 1 -P "$ROOT/build/checks/check_fit.py" 2>&1 | grep -E "FIT|Assert|Traceback"
 "$B" -b "$ROOT/spica-v2-tpose.blend" --python-exit-code 1 -P "$ROOT/build/checks/check_tee.py" 2>&1 | grep -E "TEE|Assert|RuntimeError|Traceback" | cut -c1-200
-for check in check_rig check_drape check_spring check_expressions check_parts check_recipes; do
+for check in check_rig check_drape check_spring check_expressions check_parts check_recipes check_symbols; do
   "$B" -b "$F" --python-exit-code 1 -P "$ROOT/build/checks/$check.py" 2>&1 | grep -E "RIG|POSE|PROBLEM|CHECK|DRAPE |SPRING|EXPRESSIONS|PARTS|RECIPES|Assert|Traceback" | cut -c1-200
 done
 rm -rf "$R/after" "$R/poses"

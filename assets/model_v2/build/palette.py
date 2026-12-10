@@ -85,3 +85,5 @@ def linear(hex_colour):
         c = int(hex_colour[i : i + 2], 16) / 255
         out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
     return (*out, 1.0)
+EYE_SYMBOL_LINE = "2B2140"  # the > < and the swirl over her eyes, a deep plum like her lash line; starting value, Ethan picks at the face sheets
+EYE_SYMBOL_LIGHT = "FFFFFF"  # the sparkles in her eyes and the swirl's ground

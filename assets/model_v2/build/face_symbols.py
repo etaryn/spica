@@ -1,8 +1,8 @@
-# Makes each picture drawn over her face (blush, flush, paleness, tears) its own object, shown or hidden per face.
+# Makes each picture drawn over her face (blushes, and the symbols over her eyes) its own object, shown or hidden per face.
 # Kyndred's player treats these as symbols: MMD-style meshes shown by a face rather than blended in, and VRM 1.0
 # carries them as meshes a face makes visible. Skin pictures become a copy of her face's skin under the picture,
-# lifted a fraction of a millimetre and carrying her face's keys so it moves with her; the water in her eyes
-# becomes a copy of the water patch (accent_water), the shell her tears are already drawn on.
+# lifted a fraction of a millimetre and carrying her face's keys so it moves with her; a symbol over her eyes
+# (> <, sparkles, swirls) becomes a copy of the eye patch, which is rigid to her head.
 # Run after symbol_draw.py: blender -b assets/model_v2/spica-v2.blend --python-exit-code 1 -P assets/model_v2/build/face_symbols.py
 import sys
 from pathlib import Path
@@ -22,10 +22,8 @@ SKIN = {  # symbol: (picture on her face's UVs, strength)
     "blush": ("s2_blush_uv.png", 1.0),
     "blush_light": ("s2_blush_light_uv.png", 1.0),
     "flush": ("s2_flush_uv.png", 1.0),
-    "pale": ("s2_fright_uv.png", 0.5),
-    "tears_cry": ("s2_cry_uv.png", 1.0),
 }
-WATER = {"tears_teary": ("accent_water", "teary_water.png"), "tears_weeping": ("accent_water_back", "weeping_water.png")}
+EYES = {"hau": "hau_eyes.png", "kirakira": "kirakira_eyes.png", "guruguru": "guruguru_eyes.png"}  # symbol: its picture on the eye patch
 
 
 def picture(name):
@@ -105,8 +103,8 @@ def skin_symbol(name, file, strength):
     print("SYMBOL", name, len(me.polygons), "faces")
 
 
-def water_symbol(name, source, file):
-    src = bpy.data.objects[source]
+def eye_symbol(name, file):
+    src = bpy.data.objects["eye_patch"]
     ob = src.copy()
     ob.data = src.data.copy()
     ob.name = ob.data.name = name
@@ -118,14 +116,14 @@ def water_symbol(name, source, file):
 
 
 def main():
-    for name in list(SKIN) + list(WATER):
+    for name in list(SKIN) + list(EYES):
         old = bpy.data.objects.get(name)
         if old is not None:
             bpy.data.meshes.remove(old.data)
     for name, (file, strength) in SKIN.items():
         skin_symbol(name, file, strength)
-    for name, (source, file) in WATER.items():
-        water_symbol(name, source, file)
+    for name, file in EYES.items():
+        eye_symbol(name, file)
     face_expr2.use("rest")
     bpy.ops.wm.save_mainfile()
 

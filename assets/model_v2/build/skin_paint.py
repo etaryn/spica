@@ -9,6 +9,7 @@
 import bpy
 import numpy as np
 
+import blush_shape
 import palette as pal
 
 SIZE = 2048  # texture pixels; twice the skin's, so the stroke's edge stays clean in a face close-up
@@ -17,14 +18,7 @@ CORNER_THICK = 0.0105  # the stroke at its corners (1.7 times VRoid's 12.5 px)
 CORNER = 0.12  # how much of each end, as a share of the half width, takes the corner colour
 HIGHLIGHT = (0.009, 0.0026, 0.0085)  # the lower-lip highlight: half width, half height, drop below the seam (UV units)
 EDGE = 1.2  # anti-aliasing, in texture pixels: her colours are flat, only the edge blends
-# Rin-like (Ethan, 2026-12-10): high under her lower lashes, centred toward the side of her face, fading out at the inner
-# corner of each eye (measured on a flat render, within 2 px).
-CHEEKS = [(0.217, 0.405, 0.201, 0.053), (0.783, 0.405, 0.201, 0.053)]  # centre u, v, radius u, v (UV units)
-NOSE = (0.5, 0.350, 0.020, 0.011)
-BLUSH_ALPHA = 0.54  # how much of the blush colour covers her skin where the fade peaks
-# The share of the radius the patch fades over; 0 is a flat patch with a clean edge. Over 1 the fade never reaches full
-# strength, so the pink thins out gently from the middle (its peak is BLUSH_ALPHA x the smoothstep at 1 / BLUSH_SOFT).
-BLUSH_SOFT = 1.6
+BLUSH_ALPHA = 0.54  # how much of the blush colour covers her skin where the fade would peak (where and how: blush_shape.py)
 
 
 def hex_rgb(h):
@@ -104,20 +98,9 @@ def paint_lip(face, highlight=True):
 
 def paint_blush():
     size = SIZE // 2  # a soft patch needs no more
-    ys, xs = np.mgrid[0:size, 0:size]
-    u, v = (xs + 0.5) / size, (ys + 0.5) / size
-    alpha = np.zeros((size, size))
-    for cx, cy, rx, ry in CHEEKS + [NOSE]:
-        r = np.sqrt(((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2)
-        if BLUSH_SOFT > 0:
-            t = np.clip((1 - r) / BLUSH_SOFT, 0, 1)
-            a = t * t * (3 - 2 * t)
-        else:
-            a = np.clip((1 - r) * min(rx, ry) * size / EDGE + 0.5, 0, 1)
-        alpha = np.maximum(alpha, a)
     rgba = np.zeros((size, size, 4), np.float32)
     rgba[..., :3] = hex_rgb(pal.BLUSH)
-    rgba[..., 3] = alpha * BLUSH_ALPHA
+    rgba[..., 3] = blush_shape.alpha(size, blush_shape.CHEEKS + [blush_shape.NOSE]) * BLUSH_ALPHA
     return layer(save("blush_paint", rgba), "blush")
 
 

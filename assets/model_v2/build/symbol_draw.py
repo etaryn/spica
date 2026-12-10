@@ -1,6 +1,8 @@
-# Draws the pictures her face symbols are made from (face_symbols.py): flat colour on her skin (blush, flush, the
-# frightened shadow, crying streams) and the water in her eyes, fitted to her lids. Run expr2_lids.py in Blender first.
+# Draws the pictures her face symbols are made from (face_symbols.py): colour on her skin (blush, flush, the frightened
+# shadow, crying streams) and the water in her eyes, fitted to her lids. The blushes are her base blush's own soft patches
+# (blush_shape.py), only stronger, so a blushing face deepens the pink where it already is. Run expr2_lids.py in Blender first.
 # Run outside Blender: python -I assets/model_v2/build/symbol_draw.py   -> assets/model/tex/face/set2/
+import importlib.util
 import json
 import math
 import os
@@ -9,39 +11,31 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "model" / "build"))
+sys.path.append(str(HERE))  # after v1's folder: v1's expr_draw needs v1's palette.py
 import expr_draw as d  # noqa: E402
+import blush_shape  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 OUT = HERE.parent.parent / "model" / "tex" / "face" / "set2"
-TATTOO_CLEAR = 0.058  # the blush stops short of her star tattoo
+_spec = importlib.util.spec_from_file_location("palette_v2", HERE / "palette.py")  # her own colours, beside v1's palette
+pal = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(pal)
+# How much each blushing symbol covers her skin where its fade would peak, laid over her base blush (0.54 of the same).
+BLUSHES = {"s2_blush_light": 0.55, "s2_flush": 0.75, "s2_blush": 0.95}
+UV_SIZE = 1024  # her face skin's texture size
 WATER = "#9CE6FF"  # every tear is this one flat, solid colour
 TEARS_START = 1.4615  # inside the opening of her eye, below her upper lid, so no tear on her skin has a visible top
 WEEP_X, WEEP_TOP, WEEP_END, WEEP_RADIUS, WEEP_STRIP = 0.0535, 1.445, 1.3975, 0.0092, 0.0053  # the long tear in her own measurements: near the outer corner of her eye (0.066), starting inside the opening, ending over part of her star
 
 
-def blush(p, alpha, half_width, half_height, hatch):
-    """A flat lens of colour across each cheek, pointed at both ends and slanting down toward the middle of her face, with a few thin strokes over it."""
-
-    def shapes(q):
-        for s in (-1, 1):
-            centre, z = s * 0.0445, d.BLUSH_Z - 0.0015
-            pts = []
-            for a in range(0, 360, 6):
-                c, r = math.cos(math.radians(a)), math.sin(math.radians(a))
-                pts.append((centre + half_width * c, z + half_height * r * (1 - c * c) ** 0.35 + s * 0.14 * half_width * c))
-            q.poly([(min(x, TATTOO_CLEAR), z_) for x, z_ in pts], "#F4A6AE")
-            for i in range(hatch):
-                x = centre + (i - (hatch - 1) / 2) * 0.0058
-                x = min(x, TATTOO_CLEAR - 0.0035)
-                q.stroke([(x - 0.0017, z - 0.0026), (x + 0.0017, z + 0.0026)], 0.0007, "#E8798C")
-
-    p.group(shapes, alpha)
-
-
-def flush(p):
-    """Her cheeks going pink when she is crying: a flat shape, no lines."""
-    blush(p, 120, 0.0165, 0.0042, 0)
+def blush_uv(strength):
+    """Her cheeks' soft patches on her face's UVs, in her blush colour, as a picture (top row at v = 1)."""
+    a = np.flipud(blush_shape.alpha(UV_SIZE, blush_shape.CHEEKS)) * strength
+    out = np.zeros((UV_SIZE, UV_SIZE, 4), np.uint8)
+    out[..., :3] = [int(pal.BLUSH[k:k + 2], 16) for k in (0, 2, 4)]
+    out[..., 3] = (a * 255 + 0.5).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
 
 
 def fright_uv():
@@ -122,19 +116,13 @@ def droplet_on_lid(p, chain, half_width, half_height, drop, out):
 DROPLETS = {"teary": (0.0110, 0.0080, 0.0030, 0.0025)}
 
 
-UV = {
-    "s2_blush": lambda p: blush(p, 200, 0.0185, 0.0050, 4),
-    "s2_blush_light": lambda p: blush(p, 140, 0.0150, 0.0036, 3),
-    "s2_flush": flush,
-    "s2_cry": lambda p: (flush(p), streams(p)),
-}
-
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name, draw in UV.items():
-        pic = d.Pic()
-        draw(pic)
-        d.to_uv(pic.final()).save(OUT / (name + "_uv.png"))
+    for name, strength in BLUSHES.items():
+        blush_uv(strength).save(OUT / (name + "_uv.png"))
+    pic = d.Pic()
+    streams(pic)  # crying: the flush with the streams over it
+    Image.alpha_composite(blush_uv(BLUSHES["s2_flush"]), d.to_uv(pic.final()).convert("RGBA")).save(OUT / "s2_cry_uv.png")
     fright_uv().save(OUT / "s2_fright_uv.png")
     measured = json.loads((OUT / "lids.json").read_text())
     for name, size in DROPLETS.items():
@@ -145,4 +133,4 @@ if __name__ == "__main__":
     pic = WaterPic(measured["rect"])
     droopy(pic)
     pic.final().save(OUT / "weeping_water.png")
-    print("DREW", len(UV), "skin pictures,", len(DROPLETS) + 1, "water pictures")
+    print("DREW", len(BLUSHES) + 2, "skin pictures,", len(DROPLETS) + 1, "water pictures")

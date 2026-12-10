@@ -1,7 +1,7 @@
 # Renders her face for review: named faces at a face crop, an eye crop or a mouth crop, after repainting her face
 # with any painter settings overridden (to show options side by side). Read-only on the .blend.
 # Args after --: <output dir> [faces=rest,soft_smile] [crop=face|eyes|mouth] [paint=none] [set=module.NAME=value ...]
-#   e.g. set=eye_paint.LASH_DROP=50 set=skin_paint.BLUSH_ALPHA=0.6 set=palette.BLUSH=F5A0A8
+#   e.g. set=eye_paint.LASH_DROP=50 set=skin_paint.BLUSH_ALPHA=0.6 set=blush_shape.SOFT=1.0 set=palette.BLUSH=F5A0A8
 import ast
 import math
 import sys
@@ -15,13 +15,14 @@ import brow_over
 import eye_paint
 import face_expr2
 import palette
+import blush_shape
 import skin_paint
 
 args = sys.argv[sys.argv.index("--") + 1:]
 out = Path(args[0])
 out.mkdir(parents=True, exist_ok=True)
 opt = dict(a.split("=", 1) for a in args[1:] if "=" in a and not a.startswith("set="))
-modules = {"eye_paint": eye_paint, "skin_paint": skin_paint, "palette": palette}
+modules = {"eye_paint": eye_paint, "skin_paint": skin_paint, "blush_shape": blush_shape, "palette": palette}
 for a in args[1:]:
     if a.startswith("set="):
         target, value = a[4:].split("=", 1)

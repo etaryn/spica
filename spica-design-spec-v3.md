@@ -2330,16 +2330,22 @@ post_tick (hourly) <- newest landed browse event
   everything she makes (her outward improvements are timed by him and read in her world as her
   learning, §26 2026-10-18); a format is eligible when it's reviewed and its `min_skill` <= skill.
 - **Reel formats** (`formats/reels/<name>.json`, zod-validated; an invalid one, or one asking for a
-  clip tag, face or framing the clip manifest lacks, or longer than `posts.reel.max_frames`, is
+  clip tag, emotion or framing the clip manifest lacks, or longer than `posts.reel.max_frames`, is
   logged and skipped): `min_skill`, `shots[]` (clip `tags`, `framing`, ranges for `azimuth` (its
-  size; code gives the sign), `elevation`, `frames` and `pan`), `faces.warm` / `faces.low`,
+  size; code gives the sign), `elevation`, `frames` and `pan`), `emotions.warm` / `emotions.low` (her emotions, shown at
+  `posts.reel.intensity`),
   `grain`, `caption_pattern`, `reviewed` (ignored until Ethan flips it). One reviewed starter,
   `drift` (walk, idle, look up). The clip manifest is the renderer's own (`assets/model_v2/clips.json`),
   read in place since the monorepo (§26, 2026-12-07).
-- **The seam with orbit** (`docs/orbit/o1-reels-spec.md`): the clip manifest, the edit list
-  `reel.json` (`width`, `height`, per shot `clip`, `start`, `frames`, `face`, `azimuth`,
-  `elevation`, `framing`, `x`, `background {file, offset, pan}`; `pan` always written) and
-  transparent frames `shot-NN/NNNN.png`. A field changes only by agreement with the orbit side.
+- **The seam with orbit** (`docs/orbit/o1-reels-spec.md`): the clip manifest (`fps`, `clips`,
+  `emotions` (her nine, Rin's: neutral, happy, sad, angry, relaxed, surprised, excited, concerned,
+  flustered), `named` (Rin's named faces; one still empty is skipped at render), `framings`), the edit
+  list `reel.json` (`width`, `height`, per shot `clip`, `start`, `frames`, `emotion`, `intensity`
+  (0-1; the rest of her face stays neutral), `azimuth`, `elevation`, `framing`, `x`,
+  `background {file, offset, pan}`; `pan` always written; a scroll reel's timelines are `emotions`
+  `[frame, name, intensity?]` and `accents` `[frame, named face, frames]`) and transparent frames
+  `shot-NN/NNNN.png`. Her renderer plays an emotion's beats (Rin's named faces, round robin) as her
+  player does. A field changes only by agreement with the orbit side.
 - **`post_tick`** (hourly, `src/worker/world-jobs.ts`; logic in `process/core/post.ts`). Skip
   reasons, logged: `today` (one post per local day), `week` (`max_per_week`), `busy` (busy or offline
   block), `pending` (`max_pending` drafts waiting), `no_find` (newest landed browse event within
@@ -2358,8 +2364,8 @@ post_tick (hourly) <- newest landed browse event
   appraisal episode (her take is private memory).
 - **Edit list** (`process/core/reel-edit.ts`, no model): every choice is drawn by `seededUnit` from
   the find id (Ethan, 2026-11-12: seeded templates, no tokens). Per shot: a manifest clip with one
-  of the slot's tags (a loop starts at a seeded frame, a one-shot at 0), its length, a face from
-  `warm` when the valence is positive and `low` otherwise, a seeded pan span and direction; she
+  of the slot's tags (a loop starts at a seeded frame, a one-shot at 0), its length, an emotion from
+  `warm` when the valence is positive and `low` otherwise (at `posts.reel.intensity`), a seeded pan span and direction; she
   stands on the quieter side of the shot's opening frame (`quieterSide`; `x` is
   `render.foot_left` or `foot_right`) and turns toward the busier one (the azimuth's sign). A still
   find is held; a video find plays on across cuts (`offset`). Width `posts.output_width` (even),
@@ -2394,7 +2400,7 @@ post_tick (hourly) <- newest landed browse event
   (0.3), `candidate_limit`, `max_find_px`, `output_width` (1080, even), `caption_max_chars`,
   `caption_target_chars` (200), `media_dir` (`.data/media`), `render` (`glow_blur`, `foot_left`,
   `foot_right`, `tint_luma_divisor`, `tint_brightness`), `reel` (`formats_dir`, `manifest`,
-  `blender`, `script`, `blend`, `crf` (18), `job_expire_seconds` (3600), `max_frames` (360)),
+  `blender`, `script`, `blend`, `crf` (18), `job_expire_seconds` (3600), `max_frames` (360), `intensity` (0.8)),
   `recent_limit`. Prompts `post_draft` v3, `post_check` v4; both join
   `core.loop_priority.optional`.
 - **Rules:** posts don't pass the guard; the check plus Ethan's approval stand in, so revisit when

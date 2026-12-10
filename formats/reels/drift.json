@@ -28,9 +28,9 @@
       "pan": [0.1, 0.2]
     }
   ],
-  "faces": {
-    "warm": ["soft_smile", "fond", "wonder", "curious"],
-    "low": ["observing", "thinking", "sigh"]
+  "emotions": {
+    "warm": ["happy", "relaxed", "excited"],
+    "low": ["concerned", "sad"]
   },
   "grain": 0.15,
   "caption_pattern": "short, lowercase, one or two lines, no hashtags",

@@ -754,7 +754,8 @@
       "blend": "assets/model_v2/spica-v2-clips.blend",
       "crf": 18,
       "job_expire_seconds": 3600,
-      "max_frames": 360
+      "max_frames": 360,
+      "intensity": 0.8
     },
     "recent_limit": 30
   },

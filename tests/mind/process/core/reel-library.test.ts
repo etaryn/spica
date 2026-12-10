@@ -31,7 +31,7 @@ test("the manifest and the shipped reel format load, eligible at skill 0", () =>
 
 test.each([
   ["an unknown tag", (f: typeof drift) => (f.shots[0].tags = ["dancing"])],
-  ["an unknown face", (f: typeof drift) => (f.faces.warm = ["grin"])],
+  ["an unknown emotion", (f: typeof drift) => (f.emotions.warm = ["grin"])],
   ["an unknown framing", (f: typeof drift) => (f.shots[0].framing = "wide")],
   ["too many frames", (f: typeof drift) => (f.shots[0].frames = [300, 300])],
 ])("a format with %s is skipped and logged", (_, spoil) => {

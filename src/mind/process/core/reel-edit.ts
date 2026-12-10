@@ -1,8 +1,8 @@
 /**
- * Writes a reel's edit list from a reel format: each shot's clip, face, camera and pan, drawn from
+ * Writes a reel's edit list from a reel format: each shot's clip, emotion, camera and pan, drawn from
  * the format's ranges and seeded by the find, so the same find always gives the same reel. As in
  * her stills, she stands on the quieter side of what's behind her and turns toward the busier one;
- * her face follows how the find made her feel.
+ * her emotion follows how the find made her feel.
  */
 import path from "node:path";
 import sharp from "sharp";
@@ -16,7 +16,8 @@ export type ReelShot = {
   clip: string;
   start: number;
   frames: number;
-  face: string;
+  emotion: string;
+  intensity: number;
   azimuth: number;
   elevation: number;
   framing: string;
@@ -48,7 +49,7 @@ export async function editList(
   const { format, manifest, posts } = input;
   const size = reelSize(posts.output_width);
   const file = path.resolve(input.file);
-  const faces = input.valence > 0 ? format.faces.warm : format.faces.low;
+  const emotions = input.valence > 0 ? format.emotions.warm : format.emotions.low;
   const shots: ReelShot[] = [];
   let before = 0;
   for (const [i, slot] of format.shots.entries()) {
@@ -74,7 +75,8 @@ export async function editList(
       clip: clip.name,
       start: clip.loops ? Math.floor(u("start") * clip.frames) : 0,
       frames,
-      face: pick(faces, "face"),
+      emotion: pick(emotions, "emotion"),
+      intensity: posts.reel.intensity,
       azimuth: side === "left" ? -azimuth : azimuth,
       elevation: round(lerp(slot.elevation, u("elevation")), 1),
       framing: slot.framing,

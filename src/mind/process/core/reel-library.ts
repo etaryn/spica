@@ -1,6 +1,6 @@
 /**
  * What her reels are made from: reel formats (a reel's shots as ranges, reviewed by Ethan) and the
- * manifest of clips, faces and framings orbit's renderer can play. A format asking for something
+ * manifest of clips, emotions and framings orbit's renderer can play. A format asking for something
  * she can't be rendered doing, or longer than a reel may be, is skipped, never rendered.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -33,8 +33,8 @@ export const ReelFormatSchema = z.object({
   medium: z.literal("reel"),
   min_skill: z.number().min(0).max(1),
   shots: z.array(ShotSlotSchema).min(1),
-  // Faces for a find that moved her warmly, or that weighed on her.
-  faces: z.object({ warm: z.array(z.string()).min(1), low: z.array(z.string()).min(1) }),
+  // Emotions for a find that moved her warmly, or that weighed on her.
+  emotions: z.object({ warm: z.array(z.string()).min(1), low: z.array(z.string()).min(1) }),
   grain: z.number().min(0).max(1),
   caption_pattern: z.string().min(1),
   reviewed: z.boolean(),
@@ -53,7 +53,8 @@ const ManifestSchema = z.object({
       }),
     )
     .min(1),
-  faces: z.array(z.string()).min(1),
+  emotions: z.array(z.string()).min(1),
+  named: z.array(z.string()).min(1),
   framings: z.array(z.string()).min(1),
 });
 export type ReelManifest = z.infer<typeof ManifestSchema>;
@@ -68,8 +69,8 @@ function misfit(f: ReelFormat, m: ReelManifest, maxFrames: number): string | nul
       return `shot ${i + 1}: no clip tagged ${s.tags.join("/")}`;
     if (!m.framings.includes(s.framing)) return `shot ${i + 1}: unknown framing ${s.framing}`;
   }
-  const face = [...f.faces.warm, ...f.faces.low].find((x) => !m.faces.includes(x));
-  if (face) return `unknown face ${face}`;
+  const emotion = [...f.emotions.warm, ...f.emotions.low].find((x) => !m.emotions.includes(x));
+  if (emotion) return `unknown emotion ${emotion}`;
   const longest = f.shots.reduce((n, s) => n + s.frames[1], 0);
   return longest > maxFrames ? `up to ${longest} frames, over ${maxFrames}` : null;
 }

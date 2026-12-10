@@ -54,7 +54,8 @@ test("every shot is within the seam and the format's ranges", async () => {
       if (!clip.loops) expect(shot.start).toBe(0);
       expect(shot.frames).toBeGreaterThanOrEqual(slot.frames[0]);
       expect(shot.frames).toBeLessThanOrEqual(slot.frames[1]);
-      expect(valence > 0 ? format!.faces.warm : format!.faces.low).toContain(shot.face);
+      expect(valence > 0 ? format!.emotions.warm : format!.emotions.low).toContain(shot.emotion);
+      expect(shot.intensity).toBe(config.posts.reel.intensity);
       expect(shot.framing).toBe(slot.framing);
       expect(Math.abs(shot.azimuth)).toBeGreaterThanOrEqual(slot.azimuth[0]);
       expect(Math.abs(shot.azimuth)).toBeLessThanOrEqual(slot.azimuth[1]);

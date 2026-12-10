@@ -916,6 +916,8 @@ const posts = z.object({
     job_expire_seconds: positiveInt,
     // The longest reel a format may plan, in frames: render time grows with it.
     max_frames: positiveInt,
+    // How strongly her face shows a shot's emotion, 0 to 1; the rest of her face stays neutral.
+    intensity: z.number().min(0).max(1),
   }),
   recent_limit: positiveInt,
 });

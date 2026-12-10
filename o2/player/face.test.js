@@ -127,7 +127,8 @@ test("a laugh pops hau_joy for its length + 0.6 s; an unknown sound does nothing
 });
 
 test("a named face still empty is skipped: no beat, no reaction, no accent", () => {
-  const { smile_1, zito_joy, hau_joy, ...drawn } = faces;
+  const empty = ["smile_1", "zito_joy", "hau_joy"];
+  const drawn = Object.fromEntries(Object.entries(faces).filter(([n]) => !empty.includes(n)));
   const f = start(1, drawn);
   f.setEmotion("happy", 1);
   const w = steps(f, 0.6).weights;

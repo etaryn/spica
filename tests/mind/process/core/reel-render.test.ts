@@ -44,11 +44,11 @@ test("makes the reel: edit list kept, frames cleared, an MP4 of every shot's fra
 
 test("a failed render leaves no MP4", async () => {
   const reelTools = fakeReelTools(config, {
-    renderShots: () => Promise.reject(new Error("blender exited 1: shot 2: unknown face")),
+    renderShots: () => Promise.reject(new Error("blender exited 1: shot 2: unknown emotion")),
   });
   const f = await find("find-b");
   await expect(
     makeReel({ reelTools, config }, { format: format!, manifest, find: f, valence: 0.5 }),
-  ).rejects.toThrow(/unknown face/);
+  ).rejects.toThrow(/unknown emotion/);
   expect(existsSync(path.join(config.posts.media_dir, "posts", "find-b.mp4"))).toBe(false);
 });

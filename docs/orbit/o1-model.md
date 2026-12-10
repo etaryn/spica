@@ -1,5 +1,7 @@
 # Orbit O1 — her 3D model
 
+> **Her faces are now Rin's emotions and named faces** (`docs/orbit/o2-rin-faces.md`, 2026-12-10); the 32 and any face named below are history.
+
 Status: **v1 built and accepted 2026-11-08; default look midnight-noir since 2026-11-09; checked for the animation phase 2026-11-09**
 (a first draft with some clipping and edginess left, see "Known flaws"). Look: `docs/orbit/o1-character-brief.md` (source of truth, not
 repeated here). Branch: `orbit/o1-model`. This file is the build side: what exists, how it is made, why it is made that way, and what

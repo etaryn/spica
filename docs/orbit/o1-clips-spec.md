@@ -1,5 +1,7 @@
 # Orbit O1 v2: clips and sprites
 
+> **Her faces are now Rin's emotions and named faces** (`docs/orbit/o2-rin-faces.md`, 2026-12-10); the 32 and any face named below are history.
+
 > **Since 2026-12-07 there is one repo:** orbit's files live on `main` beside the backend, which reads
 > `assets/model_v2/clips.json` and the renderer in place. Wording below about separate branches or
 > copying by hand is from before then.

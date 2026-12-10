@@ -1,6 +1,33 @@
 # Orbit O2: her faces and mouth, the way Rin does them
 
-Design doc, 2026-12-10. Status: draft, for Ethan.
+Design doc, 2026-12-10. Status: built 2026-12-10 on branch `orbit-rin-faces` (gate M, E, N, P, R; gates M, F and A
+passed with Ethan). The named faces are deliberately empty (see Built).
+
+## Built (2026-12-10)
+
+- **M, the mouth:** Rin-like closed line, fitted vowels and closed shapes (`face_recipes.VISEMES`, `MOUTHS`,
+  `mouth_paint.py`, `skin_paint.py`).
+- **E, emotions:** her nine, Rin's (`face_recipes.EMOTIONS`), shown at an intensity over neutral
+  (`face_expr2.use(name, intensity)`, `mix(weights)`). Happy and relaxed are softened to Rin's two captures; the other
+  six are drawn from their meaning (Ethan: keep them, the reels need them).
+- **N, named faces:** all sixteen names kept, **every recipe empty** (`NAMED = {name: None}`). Ethan: "rather an empty
+  expression than an unfitting one"; Rin's page showed none of them, and he revisits them later. An empty face is
+  **skipped** everywhere it is asked for (a beat, a reaction, a reel accent): she stays on her emotion. Drawing one in
+  switches it on with no seam change. Their eye symbols are built: `> <` (hau, on her shut lash line, ray cast over her
+  closed lids), sparkles (kirakira) and swirls (guruguru) on one eye patch (`symbol_draw.py`, `face_symbols.py`); her
+  tears and paleness are gone.
+- **P, the player:** Rin's beat rule shared by the player and the reels (`o2/player/beats.js`, `build/face_beats.py`,
+  one fixture `o2/player/beats.fixture.json`), the alive layer (`o2/player/face.js`: emotion at an intensity, beats,
+  reactions, accents, Kyndred's viseme table, her lips alone while she talks), the export (`face.json` with `emotions`,
+  `named`, `empty`, every symbol mesh) and the recorder's cues (`emotion`, `react`, `accent`, `speak`).
+- **R, reels:** a shot names `emotion` and `intensity` (the manifest lists `emotions` and `named`); a scroll reel's
+  timelines are `emotions` and `accents`; `reel.py` renders her face frame by frame from `face_beats.frame_weights`. The
+  backend writes an emotion at `posts.reel.intensity` (0.8) from `drift`'s `emotions.warm` / `emotions.low`.
+- **Rulings:** no `_s` expression, because symbols ride in face.json; reactions have no valence check yet, because
+  nothing sends reactions; beats scale with the emotion's intensity (a beat at 0.8 is 0.8 over neutral), accents
+  are always full. **Backlog:** intensity from the find's strength.
+- **Not rendered:** the Blender clip library can't rebuild on main (it still expects the hoodie, while her outfit is the
+  parka since 2026-12-09), so the Blender reels were checked by their tests and validation but not rendered.
 
 ## Intent
 

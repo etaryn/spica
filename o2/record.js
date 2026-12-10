@@ -1,7 +1,8 @@
 // Runs the O2 player in headless Chrome and saves what it draws.
 //   node record.js still <view> [out.png]   one picture of her at a view from views.json (default out: renders/<view>.png)
 //   node record.js clip <view> <seconds> <out.mp4> [script.json]   her face alive for that long, 30 fps; a script is
-//     [{ "at": 0, "face": "observing" }, { "at": 3, "speak": 2.5 }] (speak: talk for that many seconds)
+//     [{ "at": 0, "emotion": "happy", "intensity": 0.8 }, { "at": 2, "react": "laugh", "seconds": 1 },
+//      { "at": 3, "accent": "smile_1", "seconds": 2 }, { "at": 4, "speak": 2.5 }] (speak: talk for that many seconds)
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";

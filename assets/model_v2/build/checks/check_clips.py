@@ -82,7 +82,7 @@ def check_state():
     right = sp.image_right_gaze(keys)
     left = "Gaze_L" if right == "Gaze_R" else "Gaze_R"
     for facing, toward, away in (("right", right, left), ("left", left, right)):
-        sp.set_face("observing", facing, "stance")
+        sp.set_face("neutral", facing, "stance")
         assert keys[toward].value > 0.5 and keys[away].value == 0, "she looks away from where she faces, " + facing
 
 

@@ -1,5 +1,7 @@
 # Orbit O2: her face, built the way Kyndred builds faces
 
+> **Her faces are now Rin's emotions and named faces** (`docs/orbit/o2-rin-faces.md`, 2026-12-10); the 32 and any face named below are history.
+
 Design doc, 2026-12-09. Status: built 2026-12-10, merged to main (F1-F6; the plan is in git history); Ethan's marks on the F4 sheets and a replacement for tongue_focus are open.
 
 ## Intent

@@ -189,8 +189,8 @@ Ethan asks.
   `sh assets/model_v2/build/run_rig_check.sh`; colours: `assets/model_v2/build/palette.py`. It needs
   v1's `spica-v1.blend`, `assets/model/tex/face/` and `assets/references/` (all git-ignored).
 - Her rest pose is the T-pose; `rig_poses.apply(arm, "arms_down")` is how she stands. Faces:
-  `face_expr2.use(name)` switches to one of her 32 (or `rest`), each an upper and a mouth recipe on one
-  sculpted mouth (`face_recipes.py`, symbols in `face_symbols.py`). Render through `brow_over.render(scene)`, which puts her brows over her fringe.
+  `face_expr2.use(name, intensity)` shows one of her 9 emotions (over neutral) or a drawn named face, each an upper and a
+  mouth recipe on one sculpted mouth (`face_recipes.py`, symbols in `face_symbols.py`); `face_expr2.mix` blends them. Render through `brow_over.render(scene)`, which puts her brows over her fringe.
 - Clips: `blender -b assets/model_v2/spica-v2.blend -P assets/model_v2/build/clips.py -- idle,walk,look_up,sit_edge`
   makes `spica-v2-clips.blend`; check: `checks/check_clips.py -- clip <names>`; stills: `sh assets/model_v2/build/run_sprites.sh`.
 - Reels: `sh assets/model_v2/build/run_reel.sh [reel.json]` renders an edit list (default `build/reel_poc.json`) to
@@ -208,8 +208,9 @@ Ethan asks.
   `assets/references/outfits/simple_parka_set/`. Its licence forbids distributing the modified model: her VRM in it is
   used for videos only, and nothing bought or made from it goes into git.
   Clothes work wrapped up 2026-12-09 (palest blue, dusty pink drawstrings). Her face (`docs/orbit/o2-face.md`) is
-  built and merged to main (2026-12-10): 32 recipes on one sculpted mouth, symbols per face, an alive layer in the player
-  (`o2/player/face.js`, `npm test` in `o2/`); Ethan's marks on the F4 sheets and tongue_focus are open.
+  built and merged to main (2026-12-10); Rin's faces replaced the 32 the same day (`docs/orbit/o2-rin-faces.md`): Rin's
+  9 emotions at an intensity, her 16 named faces (empty until Ethan draws them; an empty one is skipped), Rin's beats
+  shared by the player (`o2/player/face.js`, `npm test` in `o2/`) and the reels (`build/face_beats.py`).
 - v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
   live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
 - `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids

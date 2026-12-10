@@ -34,8 +34,9 @@ BOB_CROWN = 1.58  # the top of the bob
 BOB_ROOT_SHARE = 0.6  # how far up from a lock's tip to the crown the swing begins
 BOB_FULL_AT = 0.7  # how far down from there a lock is fully free
 SIT_DROP = 0.335  # how far her hips come down: her hanging toes clear the ground by about a centimetre
-SEAT_ABOVE = 1.0  # hoodie points below this height, in her rest pose, may move for the seat shape
-SEAT_MARGIN = 0.006  # the gap the hoodie keeps outside her shorts
+SEAT_LAYERS = (("parka", ("denim", "stocking")),)  # seated, what lies under an outer piece pushes through its seat; a piece not in this build is skipped (the code-built outfit has none)
+SEAT_ABOVE = 1.0  # outer points below this height, in her rest pose, may move for the seat shape
+SEAT_MARGIN = 0.006  # the gap the outer piece keeps outside what is under it
 SEAT_BLUR = 0.006  # how widely each push is shared with the cloth around it
 SEAT_ROUNDS = 6
 
@@ -246,17 +247,27 @@ def seat_shape(arm, ob, zone, aim):
     print("CLIP seat shape on", ob.name, "moved up to", round(float(np.linalg.norm(change, axis=1).max()), 3))
 
 
+def seat_layers():
+    """The outer pieces of the outfit she wears, each with the pieces under it that this build has."""
+    have = bpy.data.objects
+    layers = [(outer, tuple(n for n in under if n in have)) for outer, under in SEAT_LAYERS if outer in have]
+    return [(have[outer], under) for outer, under in layers if under]  # with nothing under it, there is nothing to clear
+
+
 def add_seat_shapes(arm):
-    """Seated, her shorts push through the hoodie's seat; the hoodie is pushed out over them. Only for sit_edge; standing clips are untouched."""
-    shorts = ("shorts", "shorts_cuff_L", "shorts_cuff_R")
-    hoodie = bpy.data.objects["hoodie"]
+    """Seated, what is under her outer cloth pushes through its seat; the outer cloth is pushed out over it. Only for sit_edge; standing clips are untouched."""
+    for outer, under in seat_layers():
+        add_seat_shape(arm, outer, under)
+
+
+def add_seat_shape(arm, outer, under):
     quiet = [m for o in bpy.data.objects if o.type == "MESH" for m in o.modifiers if m.type == "SOLIDIFY"]
-    quiet += [m for m in hoodie.modifiers if m.type not in ("ARMATURE", "SOLIDIFY")]  # a shape is per point of the mesh itself, so only the armature may act on it
+    quiet += [m for m in outer.modifiers if m.type not in ("ARMATURE", "SOLIDIFY")]  # a shape is per point of the mesh itself, so only the armature may act on it
     for m in quiet:
         m.show_viewport = False
     bpy.context.view_layer.update()
-    cloth = spring.solid_tree(shorts)
-    zone = bm.get_co(hoodie)[:, 2] < SEAT_ABOVE
+    cloth = spring.solid_tree(under)
+    zone = bm.get_co(outer)[:, 2] < SEAT_ABOVE
 
     def clear(posed):
         now, hits = gaps(posed, cloth, zone)
@@ -266,7 +277,7 @@ def add_seat_shapes(arm):
             target[i] = posed[i] + nrm * (SEAT_MARGIN - now[i])
         return target
 
-    seat_shape(arm, hoodie, zone, clear)
+    seat_shape(arm, outer, zone, clear)
     for m in quiet:
         m.show_viewport = True
 

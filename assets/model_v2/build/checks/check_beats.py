@@ -36,4 +36,13 @@ for a_, b_ in ((("happy", 0.8), ("sad", 1.0)), (("sad", 0.3), ("angry", 0.9)), (
     out = face_beats.frame_weights(config, [(0, *a_), (2, *b_)], [], 24, 96, lambda face: False)
     for i, w in enumerate(out):
         assert abs(sum(w.values()) - 1) < 1e-9, (a_, b_, i, w)
+# a cut is a new shot: on a cut frame her face is the new shot's at once, and between cuts it fades as the player's
+smooth = face_beats.frame_weights(config, [(0, "happy", 0.5), (2, "relaxed", 1.0)], [], 24, 96, lambda face: False)
+cut = face_beats.frame_weights(config, [(0, "happy", 0.5), (2, "relaxed", 1.0)], [], 24, 96, lambda face: False, cuts=(0, 48))
+assert cut[0] == {"happy": 0.5, "neutral": 0.5}, cut[0]
+assert smooth[0] != cut[0] and smooth[48].get("happy", 0) > 0, (smooth[0], smooth[48])
+assert cut[48] == {"relaxed": 1.0, "neutral": 0.0} or cut[48] == {"relaxed": 1.0}, cut[48]
+assert all(w.get("relaxed") == 1.0 for w in cut[48:]), "the new shot's face holds after the cut"
+inside = face_beats.frame_weights(config, [(0, "happy", 0.5), (1, "relaxed", 1.0)], [], 24, 96, lambda face: False, cuts=(0,))
+assert 0 < inside[24].get("happy", 0) and inside[24].get("relaxed", 0) < 1, "within a shot her face still fades"
 print("BEATS passed")

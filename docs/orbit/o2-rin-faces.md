@@ -21,13 +21,15 @@ passed with Ethan). The named faces are deliberately empty (see Built).
   reactions, accents, Kyndred's viseme table, her lips alone while she talks), the export (`face.json` with `emotions`,
   `named`, `empty`, every symbol mesh) and the recorder's cues (`emotion`, `react`, `accent`, `speak`).
 - **R, reels:** a shot names `emotion` and `intensity` (the manifest lists `emotions` and `named`); a scroll reel's
-  timelines are `emotions` and `accents`; `reel.py` renders her face frame by frame from `face_beats.frame_weights`. The
-  backend writes an emotion at `posts.reel.intensity` (0.8) from `drift`'s `emotions.warm` / `emotions.low`.
+  timelines are `emotions` and `accents`; `reel.py` renders her face frame by frame from `face_beats.frame_weights`, fading as
+  the player does within a shot and opening each shot on its own face (Ethan, 2026-12-10: a fade carried over a cut
+  read as a glitch; the reels spec's "a cut is where her face changes"). The backend writes an emotion at `posts.reel.intensity` (0.8) from `drift`'s `emotions.warm` / `emotions.low`.
 - **Rulings:** no `_s` expression, because symbols ride in face.json; reactions have no valence check yet, because
   nothing sends reactions; beats scale with the emotion's intensity (a beat at 0.8 is 0.8 over neutral), accents
   are always full. **Backlog:** intensity from the find's strength.
-- **Not rendered:** the Blender clip library can't rebuild on main (it still expects the hoodie, while her outfit is the
-  parka since 2026-12-09), so the Blender reels were checked by their tests and validation but not rendered.
+- **Rendered 2026-12-10:** the clip library rebuilds on the parka (the sit_edge seat shape pushes the parka out over
+  the shorts and stockings), and the proof-of-concept reel, the scroll_test preview and the sprites render and pass
+  their checks.
 
 ## Intent
 

@@ -20,7 +20,8 @@ this list and `DECISIONS.md` win.
   line it hangs in standing, so it no longer tips with her head (`follow`, `hang` in `spring.py`).
 - **The bob moves**, at his request: eight swing bones round her head, made by `clips.py`.
 - **Walk:** rebuilt on human gait curves after he found it awkward (knees never straightened).
-- **Seated:** the hoodie is lifted over her shorts by a shape only `sit_edge` uses; seated sprites are
+- **Seated:** her outer cloth is lifted over what is under it by a shape only `sit_edge` uses (since 2026-12-10 the
+  parka over her shorts and stockings, `SEAT_LAYERS` in `clips.py`; first the hoodie over her shorts); seated sprites are
   560 wide at the same scale; her seat is on the anchor (`[280, 724]`), his pick.
 - **Reels first:** her posts go straight to reels; the stills only check the model, and the change on
   `main` is deferred.
@@ -71,8 +72,8 @@ All four start from her arms-down stance (`rig_poses.apply(arm, "arms_down")`, i
   `spring.py` were a first guess and are tuned on these clips.
 - **Faces are not part of a clip.** `face_expr2.use(name)` is applied at render time. `look_up`
   adds its upward glance on top of whichever face is set.
-- **Sit fix:** in the current seated test pose, her shorts poke through the hoodie at the seat. A
-  cloth shape used only by `sit_edge` fixes it, and it stays off for the standing clips.
+- **Sit fix:** in the current seated test pose, her shorts poke through the outer cloth at the seat (the hoodie then,
+  the parka now). A cloth shape used only by `sit_edge` fixes it, and it stays off for the standing clips.
 
 **Review:** for each clip, a sheet of evenly spaced frames from the sprite angle and a short video.
 Ethan picks the frame each sprite uses.

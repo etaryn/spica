@@ -72,14 +72,15 @@ def render(edit, out):
     cam = sp.setup(scene, transparent=True)
     scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = edit["width"], edit["height"], 100
     # her face over the whole reel, frame by frame, as the player blends it: each shot's emotion (or a scroll reel's
-    # timeline) and accents; a named face still empty is skipped
-    cues, accents, at = [], [], 0
+    # timeline) and accents; a named face still empty is skipped. Each shot opens on its own face, with no fade over the cut
+    cues, accents, cuts, at = [], [], set(), 0
     for shot in edit["shots"]:
+        cuts.add(at)
         for start, name, *amount in shot.get("emotions", [[1, shot["emotion"], shot["intensity"]]]):
             cues.append(((at + start - 1) / FPS, name, amount[0] if amount else re_.INTENSITY))
         accents += [((at + f - 1) / FPS, name, frames / FPS) for f, name, frames in shot.get("accents", [])]
         at += shot["frames"]
-    faces = face_beats.frame_weights(face_beats.load_config(), cues, accents, FPS, at, face_recipes.playable)
+    faces = face_beats.frame_weights(face_beats.load_config(), cues, accents, FPS, at, face_recipes.playable, cuts)
     at = 0
     for n, shot in enumerate(edit["shots"], 1):
         action = bpy.data.actions["clip_" + shot["clip"]]

@@ -47,11 +47,12 @@ def schedule(config, cues, playable=lambda face: True):
     return [[round(s, 4), round(e, 4), f] for s, e, f in out]
 
 
-def frame_weights(config, cues, accents, fps, frames, playable=lambda face: True):
+def frame_weights(config, cues, accents, fps, frames, playable=lambda face: True, cuts=()):
     """Her face frame by frame, {face: weight}, as the player's alive layer blends it, without blinks, darts or a
     mouth: cues [(second, emotion, intensity)], accents [(second, face, seconds)]. Frame i is the player's state after
     i + 1 steps of 1 / fps, with the cues due by i / fps already given, as the player's tests step it. A face that
-    can't play (a named face still empty) is skipped, as an accent or a beat."""
+    can't play (a named face still empty) is skipped, as an accent or a beat. On a frame in cuts (a reel's shot
+    starts) her face is that frame's at once: a fade carried over a cut reads as a glitch, so fades stay in a shot."""
     E, BT = config["emotion"]["blendTime"], config["beats"]["blend"]
     beats, cues, accents = Beats(config, playable), sorted(map(tuple, cues)), sorted(map(tuple, accents))
     layers, emotion, intensity, blend, top, accent = {"neutral": 1.0}, "neutral", 1.0, E, None, None
@@ -81,7 +82,7 @@ def frame_weights(config, cues, accents, fps, frames, playable=lambda face: True
         else:
             shown = face or emotion
             want = {"neutral": 1.0} if shown == "neutral" else {shown: intensity, "neutral": 1 - intensity}
-        rate = dt / blend
+        rate = 1.0 if i in cuts else dt / blend  # weights run 0 to 1, so a step of 1 reaches every goal
         for name in set(layers) | set(want):
             goal, w = want.get(name, 0.0), layers.get(name, 0.0)
             nxt = min(goal, w + rate) if w < goal else max(goal, w - rate)

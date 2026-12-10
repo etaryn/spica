@@ -65,7 +65,7 @@ def aim(cam, facing):
 
 
 def set_sit(on):
-    """The seated cloth shapes (hoodie, shorts, cuffs) on only in sit_edge."""
+    """The seat shapes of her outer cloth on only in sit_edge."""
     for ob in bpy.data.objects:
         if ob.type == "MESH" and ob.data.shape_keys and "sit_seat" in ob.data.shape_keys.key_blocks:
             ob.data.shape_keys.key_blocks["sit_seat"].value = float(on)

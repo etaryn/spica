@@ -11,6 +11,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import spring
 import sprites as sp
+from clips import SIT_DROP, seat_layers
 
 args = sys.argv[sys.argv.index("--") + 1:]
 problems = []
@@ -88,7 +89,7 @@ def check_state():
 
 WATCH = ("J_Bip_C_Head", "J_Bip_L_Hand", "J_Bip_R_Hand", "J_Bip_L_Foot", "J_Bip_R_Foot", "J_Sec_Pony8")
 LOOPS = ("idle", "walk", "sit_edge")
-GARMENTS = ("shorts", "shorts_cuff_L", "shorts_cuff_R", "stocking", "ankle_sock", "sneaker_L", "sneaker_R")
+GARMENTS = tuple(n for n in ("skirt", "stocking", "ankle_sock", "sneaker_L", "sneaker_R") if n in bpy.data.objects)  # the skin under the parka, the shorts and the O2 top, belt and briefs is removed, so only pieces over skin that is still there are measured, as in check_rig
 GARMENT_MOST = 10  # percent of a garment's points inside her skin, the limit her rig check uses
 KNEE_AT_REST = 7.9  # degrees between her thigh and shin bones standing straight, from their rest positions
 KNEE_STRAIGHT, KNEE_SWING = 6, 45  # a walking knee nearly straightens at heel strike and mid-stance and bends about 60 degrees in the swing
@@ -199,8 +200,7 @@ def check_clip(name):
     print("CLIP", name, "frames", first, last, "soles", round(float(soles.min() - sp.GROUND) * 1000, 1), "mm", "worst inside", {g: round(p, 1) for g, p in inside.items() if p > 1})
 
 
-SEAT_DEEP = 0.003  # hoodie points this far inside her shorts would show them through; resting on them, a hair inside, does not show (seen from the front, side and back)
-SIT_DROP = 0.335  # how far her hips come down in sit_edge, as clips.py sets it
+SEAT_DEEP = 0.003  # outer points this far inside what is under them would show it through; resting on it, a hair inside, does not show (seen from the front, side and back)
 
 
 def check_seat():
@@ -208,16 +208,17 @@ def check_seat():
 
     arm, scene = bpy.data.objects["Armature"], bpy.context.scene
     sp.pose(arm, scene, "sit_edge", bpy.data.actions["clip_sit_edge"]["first"])
-    tree = spring.solid_tree(("shorts", "shorts_cuff_L", "shorts_cuff_R"))
-    points = evaluated(bpy.data.objects["hoodie"])
-    low = points[points[:, 2] < points[:, 2].min() + 0.25]
-    under = 0
-    for c in low:
-        loc, nrm, _, _ = tree.find_nearest(Vector(c))
-        under += (Vector(c) - loc).dot(nrm) < -SEAT_DEEP and (Vector(c) - loc).length < 0.03
-    print("SEAT %d of %d low hoodie points inside her shorts" % (under, len(low)))
-    if under > 0.01 * len(low):
-        bad("sit_edge: %d of %d hoodie points are inside her shorts" % (under, len(low)))
+    for outer, below in seat_layers():
+        tree = spring.solid_tree(below)
+        points = evaluated(outer)
+        low = points[points[:, 2] < points[:, 2].min() + 0.25]
+        under = 0
+        for c in low:
+            loc, nrm, _, _ = tree.find_nearest(Vector(c))
+            under += (Vector(c) - loc).dot(nrm) < -SEAT_DEEP and (Vector(c) - loc).length < 0.03
+        print("SEAT %d of %d low %s points inside %s" % (under, len(low), outer.name, ", ".join(below)))
+        if under > 0.01 * len(low):
+            bad("sit_edge: %d of %d %s points are inside %s" % (under, len(low), outer.name, ", ".join(below)))
     torso = np.array(shape.TORSO)  # measured standing, so a seated height is compared SIT_DROP higher
     for chain, kind in spring.chains(arm):
         if kind is spring.PONY:
@@ -229,8 +230,8 @@ def check_seat():
                     if abs(p.x) < half and front < p.y < back:
                         bad("sit_edge: %s is inside her" % b.name)
     sp.pose(arm, scene, "walk", bpy.data.actions["clip_walk"]["first"])
-    key = bpy.data.objects["hoodie"].data.shape_keys.key_blocks["sit_seat"]
-    assert key.value == 0, "the seat shape stayed on after sit_edge"
+    for outer, _ in seat_layers():
+        assert outer.data.shape_keys.key_blocks["sit_seat"].value == 0, "the seat shape stayed on after sit_edge"
     sp.set_face("flustered", "right", "walk")
     assert not bpy.data.objects["blush"].hide_render, "flustered shows her blush"
     sp.set_face("neutral", "right", "walk")

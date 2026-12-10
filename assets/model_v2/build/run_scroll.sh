@@ -13,7 +13,7 @@ CHECK="$M/build/checks/check_reel.py"
 SHOW="Error|Traceback|PROBLEM|checked|passed|SHOT|REEL|BUILT|CLIP |ok$"
 set -e -o pipefail  # a failing Blender run stops the script even through grep
 python "$M/build/checks/test_reel_edit.py"
-python -c "import json, sys; sys.path.insert(0, sys.argv[1]); import reel_edit as r; r.validate_scroll(r.load(sys.argv[2]), json.load(open(sys.argv[3]))['faces']); print('EDIT LIST ok')" "$M/build" "$DIR/reel.json" "$M/clips.json"
+python -c "import json, sys; sys.path.insert(0, sys.argv[1]); import reel_edit as r; r.validate_scroll(r.load(sys.argv[2]), json.load(open(sys.argv[3]))); print('EDIT LIST ok')" "$M/build" "$DIR/reel.json" "$M/clips.json"
 "$B" -b "$F" --python-exit-code 1 -P "$M/build/clips.py" -- "reel:$NAME" 2>&1 | grep -E "$SHOW"
 "$B" -b "$F" --python-exit-code 1 -P "$M/build/checks/check_clips.py" -- clip "$NAME" 2>&1 | grep -E "$SHOW"
 "$B" -b "$F" --python-exit-code 1 -P "$CHECK" -- scroll "$DIR" 2>&1 | grep -E "$SHOW"

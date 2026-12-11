@@ -214,8 +214,9 @@ Ethan asks.
   **Model work wrapped up 2026-12-10:** the clip library and rig checks build on the parka, and the reels, scroll
   preview and sprites render. Before the reel formats comes her live motion (below); what stays open on her model is in `docs/orbit/o2-model-open.md`.
 - **Live motion** (`docs/orbit/o2-live-motion.md`): she wanders and is steered live in the player, M1 a blank screen
-  (built 2026-12-11, at Ethan's gate), M2 a transparent desktop window. `cd o2 && npm run live` serves
-  `?live` (`&stats` for fps and swing). Her moves are ported from `clips.py` into `o2/player/body.js`, her wandering is
+  (built 2026-12-11, gate passed), M2 her desktop (M2a built 2026-12-11: she walks a transparent, click-through strip
+  above the taskbar; M2b sitting and being picked up). `cd o2 && npm run live` serves `?live` (`&stats` for fps and
+  swing); `npm run desktop` runs her on the desktop (Electron, tray to quit), `-- --check` checks it. Her moves are ported from `clips.py` into `o2/player/body.js`, her wandering is
   `wander.js`, and her hair and bust swing in `springs.js`, her Blender `spring.py` ported (the VRM has no springs).
   Fixtures from Blender prove the ports (`o2/export/body_fixture.py`, `spring_fixture.py`); rewrite them after a change
   to her clips or springs. Rebuild clips as the whole library (`-- idle,walk,look_up,sit_edge`): a partial build rewrites

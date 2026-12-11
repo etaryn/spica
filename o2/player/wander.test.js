@@ -76,3 +76,18 @@ test("steered, she stays where Ethan left her, then wanders again after resumeAf
   run(w, config.resumeAfter + 0.5);
   assert.notEqual(w.doing, null);
 });
+
+test("when her window loses the keys, a held arrow is let go and she stops", () => {
+  const w = wander();
+  w.key("ArrowRight", true);
+  for (let t = 0; t < 1; t += DT) w.step(DT);
+  w.release();
+  for (let t = 0; t < 4; t += DT) w.step(DT);
+  const x = w.step(DT).root.x;
+  for (let t = 0; t < 1; t += DT) w.step(DT);
+  assert.ok(Math.abs(w.step(DT).root.x - x) < 0.005, "she still walks after release");
+  assert.ok(
+    x < bounds[1] - 0.5,
+    `she walked on to ${x.toFixed(2)}, as if the arrow were still held`,
+  );
+});

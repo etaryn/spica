@@ -3,7 +3,7 @@
 // A click or a key takes over at once, through her body's own blends, and once his last steer has played out and she
 // has stood as he left her for resumeAfter seconds, she wanders again.
 //
-// createWander({ body, config, random, bounds: [minX, maxX] }) → { step(dt), click(x), key(name, down), doing }
+// createWander({ body, config, random, bounds: [minX, maxX] }) → { step(dt), click(x), key(name, down), release(), doing }
 // step(dt) steps her body too and returns its frame; doing is her own current choice, or null while steered. bounds is
 // read each time it is needed, so the page can change it in place when the window resizes.
 
@@ -81,6 +81,10 @@ export function createWander({ body, config, random, bounds }) {
         steer();
         body.stop();
       }
+    },
+    // her window lost the keys: every held key is let go, as a keyup would
+    release() {
+      for (const name of [...held]) this.key(name, false);
     },
     get doing() {
       return doing;

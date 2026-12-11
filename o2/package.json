@@ -6,11 +6,15 @@
   "scripts": {
     "live": "node live.js",
     "still": "node record.js still",
-    "test": "node --test player/*.test.js"
+    "test": "node --test player/*.test.js serve.test.js",
+    "desktop": "electron desktop/main.js"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.2",
     "puppeteer-core": "^24.10.0",
     "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0"
   }
 }

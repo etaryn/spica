@@ -1,6 +1,6 @@
 # Orbit O2: live motion, her moving on a blank screen and on the desktop
 
-Design doc, 2026-12-11. Status: settled with Ethan (2026-12-11); M1 built (2026-12-11), waiting on Ethan's gate; M2 next.
+Design doc, 2026-12-11. Status: settled with Ethan (2026-12-11); M1 built and passed Ethan's gate (2026-12-11); M2a built (2026-12-11), waiting on Ethan's gate; M2b next.
 
 ## Intent
 
@@ -45,7 +45,7 @@ reel.
 | VRM's springs (three-vrm) can give her Blender swing | wrong, measured 2026-12-11: VRM springs have no cone or carry, so live her ponytail bones swung up to 124 degrees (her Blender cone is 8), and 16 times the stiffness still left 51 | her Blender solver (`spring.py`) ported to the player, `springs.js`; the VRM has no springs |
 | The bob's 8 swing bones can be added at export time, reusing `clips.add_bob_bones` | verified: the export adds them and `check_vrm.py` finds every chain | — |
 | Her look (brow pass, lining, composer) draws a full-HD window at 60 fps on this PC | verified 2026-12-11: about 89 fps in a 1920x1080 Chrome window, 99% of frames within 16.7 ms, worst 20.9 ms, 3.8 ms of script a frame | — |
-| Electron is a new download (about 100 MB, from npm) | known; asked before installing in M2 | — |
+| Electron is a new download | verified: Ethan approved and installed 45.7.0 (2026-12-11), a 1.2 MB package that fetches its 151 MB app on first run (358 MB unpacked, git-ignored) | — |
 | A port of the clip functions to JS matches Blender's turns within 0.5 degrees | assumed; proved by a fixture test | fix the axis mapping until it does |
 
 ## Design
@@ -122,19 +122,44 @@ smooth, the way she does in his judgement, not just by the numbers below.
 
 ### M2: the desktop
 
-1. **A small Electron app** in `o2/desktop/`: a transparent, frameless, always-on-top window covering the primary
-   screen's work area, loading the same player in live mode with a transparent background. A tray icon quits it.
-2. **Clicks pass through** to the desktop except over her. The page tests the pointer against her (a raycast to
-   her meshes) and turns `setIgnoreMouseEvents` off while the pointer is on her, so she can be clicked or dragged
-   and everything else works as normal.
-3. **Her floor is the taskbar's top edge.** She walks along it.
-4. **She sits.** `sit_edge` is ported (fixture-tested, as above) and its seat shapes are exported, so she can sit on
-   the bottom edge of the screen with her legs over the taskbar. Ethan can drag her by the body and drop her, and she
-   lands and carries on.
-5. If M1's measurement asked for it: the window shrinks to a box round her and moves with her, instead of covering
-   the screen.
+Ethan's answers (2026-12-11): she stands about a quarter of the screen tall; on the desktop he steers her by clicking
+her and then using the keys; her sitting moves are made live, not in Blender (and from now on her whole motion
+pipeline moves to the live player, see below); held, she dangles and lands softly. M2 is built in two parts.
 
-**M2 gate:** she lives on his desktop while he works, for a few minutes, without getting in the way.
+**M2a: she lives on the desktop.**
+1. **A small Electron app** in `o2/desktop/` (`npm run desktop`): a transparent, frameless window, always on top of
+   other windows but under the taskbar, spanning the primary screen's work area from side to side, as tall as a
+   strip above the taskbar (`desktop.strip` of the screen's height). It serves and loads the same player in live mode
+   (`?live&desktop`), drawn at the screen's own pixel density with no background. A tray icon quits it. It follows the
+   screen when its size, scaling or taskbar changes.
+2. **Her floor is the taskbar's top edge**: the window's bottom. She stands `desktop.tall` (0.25) of the screen's
+   height and walks the strip's width, turning back at its ends.
+3. **Clicks pass through** to the desktop except over her. Over her is where the picture under the pointer is
+   drawn: the page reads that one pixel's alpha from the frame it drew, so it is exactly her outline, hair and
+   swing included. It reads without waiting for the GPU (the pixel is copied behind a fence and collected a frame
+   later): a plain read stalled frames by 25 to 50 ms. The window lets clicks through (`setIgnoreMouseEvents(true, { forward: true })`, which still sends
+   the page the pointer's moves) and takes them while the pointer is on her.
+4. **Steering:** a click on her gives her window the keys; arrows, `L` and `Space` then work as in M1. A click on her
+   doesn't walk her. When her window loses the keys, any arrow still held is let go.
+
+**M2a gate:** she lives on his desktop while he works, for a few minutes, without getting in the way.
+
+**M2b: she sits and is picked up.** Planned after M2a's gate.
+1. **She sits** on the taskbar's top edge with her legs over the taskbar (the window then reaches over the taskbar).
+   Sitting down and standing up are new live moves, made in `body.js`; her seated pose is the ported `sit_edge`.
+   The parka's seat shapes come in her export as morph targets, driven with her sitting.
+2. **Picked up:** Ethan drags her by the body. Held, she dangles: arms and legs hang and swing as she is moved, a
+   surprised face. Dropped, she falls to the taskbar, bends her knees as she lands and carries on. The window covers
+   the screen while she is held.
+3. If her frame time asks for it, the window shrinks to a box round her and moves with her.
+
+### Her motion is live from now on
+
+Ethan, 2026-12-11: "from now on i want to port the entire pipeline into live rendering instead of clips, tell me
+when that becomes inefficient". New moves are made in `body.js`, which is now the source of her motion; her Blender
+clips stay as they are until her reels move to the player (a change to the backend's reel seam, raised with him as its
+own step). Her modelling (mesh, outfit, faces, baked look) stays in Blender. Where live would cost more than Blender
+(cloth simulated against her meshes, sculpted shapes, offline-quality renders), say so when it comes up.
 
 ### Seam for the libraries later
 
@@ -166,8 +191,15 @@ package, no downloads.
 6. **Speed:** the live page holds 60 fps at full HD on this PC, with frame times reported by the page. Measured
    once, and the number goes in the doc (measured 2026-12-11, a 1920x1080 window in Chrome over 20 s of wandering:
    about 89 fps, median frame 12.5 ms, 99% within 16.7 ms, worst 20.9 ms, 3.8 ms of script a frame).
-7. **M2:** a click anywhere off her reaches the window beneath, and a click on her does not. Checked by hand at
-   the gate.
+7. **M2a:** her standing height on screen is `desktop.tall` of the screen's height within 2 px, her soles meet the
+   window's bottom within 1 px (`stage.test.js`). The pointer counts as on her exactly where her picture's alpha
+   passes `desktop.hitAlpha`: the desktop check finds her at her hips and not at the window's corner
+   (`npm run desktop -- --check`). The desktop window holds 60 fps on the primary screen at its own pixel density
+   (the same check, measured once, number here). A click off her reaching the window beneath is checked by hand at
+   the gate. Measured 2026-12-11 on the primary screen (1707x1067 at 150%, a 1708x406 strip): she is 265 px tall
+   for a 266.75 px target, her soles on the strip's bottom row; on her at her hips and off her at the corner, both read
+   at once and through the live check; 148 fps with a pixel read every frame, 99% of frames within 16.6 ms, worst
+   16.8 ms.
 
 ## Premortem
 
@@ -199,8 +231,10 @@ moved.
 
 ## Checks and runs
 
-`npm test` in `o2/` (the body, springs, wander and face tests), `sh o2/export/run.sh` (export and its checks),
-and Blender runs for the fixtures (`body_fixture.py`, `spring_fixture.py`). No paid runs. Ethan judges at each gate by watching her live.
+`npm test` in `o2/` (the body, springs, wander, stage and face tests, and the server's); `npm run desktop -- --check`
+in `o2/` (the desktop window: her place, size, hit test, also after a GPU reset, and frame rate; saves
+`o2/renders/desktop.png`); `sh o2/export/run.sh` (export and its checks); and Blender runs for the fixtures
+(`body_fixture.py`, `spring_fixture.py`). No paid runs. Ethan judges at each gate by watching her live.
 
 ## Out of scope
 

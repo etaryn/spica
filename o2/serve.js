@@ -1,5 +1,6 @@
-// Serves o2/ (player, model, node_modules) on a local port, for record.js and the live page; only paths inside o2/ are
-// served, and only to this machine.
+// Serves o2/ (player, model, node_modules) on a local port, for record.js, the live page and her desktop app; only paths
+// inside o2/ are served, only to this machine, and only to requests addressed to this server by name (127.0.0.1 or
+// localhost): a page elsewhere that reaches it under another name (DNS rebinding) is refused, since it serves her model.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, dirname, sep } from "node:path";
@@ -16,6 +17,8 @@ const TYPES = {
 
 export function serve(port = 0) {
   const server = createServer(async (req, res) => {
+    const name = (req.headers.host || "").replace(/:\d+$/, "");
+    if (name !== "127.0.0.1" && name !== "localhost") return res.writeHead(403).end();
     const path = normalize(join(ROOT, decodeURIComponent(new URL(req.url, "http://x").pathname)));
     if (!path.startsWith(ROOT + sep)) return res.writeHead(403).end();
     try {

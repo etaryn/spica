@@ -1,6 +1,8 @@
 // The O2 player: her VRM drawn with her Blender look (baked lit, shadow and lining textures through MToon), in her arms-down pose.
 // Page query: ?view=<name from views.json>&bg=<css colour>. Sets window.ready when drawn; window.draw() redraws.
 // ?live: she lives in the window (view stage unless one is named), moving on her own; see the end of this file.
+// ?desktop (with ?live): her on the desktop, in the Electron app: no background, the screen's own pixel density, her
+// soles on the window's bottom and her height desktop.tall of the screen (stage.js); &screenH=<CSS px> the screen's height.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, MToonMaterial } from "@pixiv/three-vrm";
@@ -9,6 +11,7 @@ import { REEL, backdrop, reelMaterials, composer } from "./look.js";
 import { createBody } from "./body.js";
 import { createWander } from "./wander.js";
 import { createSprings } from "./springs.js";
+import { desktopStage } from "./stage.js";
 
 const MODEL = "/model/";
 // Blender's light, measured on a 0.8 diffuse sphere under her review light: grey = A + B * max(N.L, 0).
@@ -52,8 +55,13 @@ const LAYERS = {
 const HIDDEN = ["face_hidden", "hidden", "clear"];
 
 const params = new URLSearchParams(location.search);
-const views = await (await fetch("/views.json")).json();
 const live = params.has("live");
+const desktop = live && params.has("desktop");
+// the desktop shows through the page as well as through her canvas, from before the first wait, so her window never
+// shows the page's black
+if (desktop)
+  document.documentElement.style.background = document.body.style.background = "transparent";
+const views = await (await fetch("/views.json")).json();
 const view = views[params.get("view") || (live ? "stage" : "chest")];
 if (live) Object.assign(view, { w: innerWidth, h: innerHeight }); // the window's own size, kept as it resizes
 const reel = view.look === "reel"; // the reel presentation (look.js); other views match her Blender review render
@@ -67,7 +75,7 @@ const renderer = new THREE.WebGLRenderer({
   preserveDrawingBuffer: true,
   alpha: true,
 });
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(desktop ? devicePixelRatio : 1); // recordings and the browser's live page draw a pixel per CSS pixel
 renderer.setSize(view.w, view.h);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -75,11 +83,13 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 // Blender's review world, (0.84, 0.84, 0.89) linear, unless the page asks for another colour.
-scene.background = reel
-  ? backdrop(view.w, view.h)
-  : params.get("bg")
-    ? new THREE.Color(params.get("bg"))
-    : new THREE.Color().setRGB(0.84, 0.84, 0.89, THREE.LinearSRGBColorSpace);
+scene.background = desktop
+  ? null
+  : reel
+    ? backdrop(view.w, view.h)
+    : params.get("bg")
+      ? new THREE.Color(params.get("bg"))
+      : new THREE.Color().setRGB(0.84, 0.84, 0.89, THREE.LinearSRGBColorSpace);
 const sun = new THREE.DirectionalLight(0xffffff, Math.PI); // MToon divides by pi: this makes lit exactly the lit colour
 sun.position.copy(reel ? REEL.key : SUN).multiplyScalar(5);
 if (reel) sun.color.setRGB(...REEL.keyColour);
@@ -283,7 +293,11 @@ vrm.scene.updateMatrixWorld(true);
 if (posed) setMorphs(pose.arms_down.morphs);
 
 // Her brows over her fringe, as brow_over.py does: a mask pass of only the brows, unhidden by anything in SEE_THROUGH, laid over the picture.
-const maskTarget = new THREE.WebGLRenderTarget(view.w, view.h);
+// sampled by screen place, so as large as the drawing buffer
+const maskTarget = new THREE.WebGLRenderTarget(
+  view.w * renderer.getPixelRatio(),
+  view.h * renderer.getPixelRatio(),
+);
 const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
 const browMat = new THREE.MeshBasicMaterial({ transparent: true });
 const overlay = new THREE.ShaderMaterial({
@@ -440,8 +454,27 @@ if (live) {
   const wanderConfig = await (await fetch("wander.config.json")).json();
   const springsConfig = await (await fetch("springs.config.json")).json();
   const springRig = await (await fetch("springs.fixture.json")).json();
+  const desktopConfig = desktop ? await (await fetch("desktop.config.json")).json() : null;
+  // her standing height, arms down, from her drawn meshes: what desktop.tall of the screen is measured against
+  const herHeight = new THREE.Box3().setFromObject(vrm.scene, true).max.y;
+  window.report.herHeight = herHeight;
+  let screenHeight = +(params.get("screenH") || screen.height);
   const bounds = [0, 0];
   const fit = () => {
+    if (desktop) {
+      const s = desktopStage({
+        screenHeight,
+        width: view.w,
+        height: view.h,
+        tall: desktopConfig.tall,
+        herHeight,
+        edge: desktopConfig.edge,
+      });
+      Object.assign(view, { height: s.height, centre: s.centre });
+      [bounds[0], bounds[1]] = s.bounds;
+      frame();
+      return;
+    }
     const half = ((view.height / 2) * view.w) / view.h;
     bounds[0] = -half + wanderConfig.edge;
     bounds[1] = half - wanderConfig.edge;
@@ -450,7 +483,7 @@ if (live) {
   addEventListener("resize", () => {
     Object.assign(view, { w: innerWidth, h: innerHeight });
     renderer.setSize(view.w, view.h);
-    maskTarget.setSize(view.w, view.h);
+    maskTarget.setSize(view.w * renderer.getPixelRatio(), view.h * renderer.getPixelRatio());
     frame();
     fit();
   });
@@ -461,13 +494,16 @@ if (live) {
     random: seeded(+(params.get("seed") || Date.now() % 1e9)),
     bounds,
   });
+  window.desktop?.onScreen((h) => ((screenHeight = h), fit()));
   renderer.domElement.addEventListener("pointerdown", (e) => {
+    if (desktop) return; // on the desktop a click on her gives her the keys; it doesn't walk her
     // Live views are orthographic (no fov): straight across the screen is straight along her floor.
     const ndc = new THREE.Vector3((e.clientX / view.w) * 2 - 1, 0, 0);
     wander.click(ndc.unproject(camera).x);
   });
   addEventListener("keydown", (e) => e.repeat || wander.key(e.key, true));
   addEventListener("keyup", (e) => wander.key(e.key, false));
+  addEventListener("blur", () => wander.release());
 
   const hips = vrm.humanoid.getNormalizedBoneNode("hips");
   const hipsRest = hips.position.clone();
@@ -530,6 +566,73 @@ if (live) {
       color: "#333",
     });
   const report = (window.report.live = { fps: 0, frameMs: 0, cones: {} });
+
+  // On the desktop the window lets clicks through except where she is drawn: the pixel under the pointer, read from
+  // the frame just drawn, counts as her when its alpha passes desktop.hitAlpha. A plain read makes the page wait for the
+  // GPU to finish the frame, which stalled frames by 25 to 50 ms, so the live check reads without waiting: the pixel is
+  // copied into a GPU buffer behind a fence and collected on a later frame, once the fence has passed (WebGL 2's
+  // non-blocking readback). It is asked for as the pointer moves and every desktop.hitEvery seconds, since she may
+  // walk under a still pointer or away from it. window.hitAt reads at once, for the desktop check only.
+  const context = renderer.getContext(); // `gl` is taken: the Blender-to-three axes
+  const pixel = new Uint8Array(4);
+  const bufferPixel = (x, y) => {
+    const r = renderer.getPixelRatio();
+    return [Math.floor(x * r), Math.floor((view.h - y) * r) - 1];
+  };
+  window.hitAt = (x, y) => {
+    context.readPixels(...bufferPixel(x, y), 1, 1, context.RGBA, context.UNSIGNED_BYTE, pixel);
+    return pixel[3] > (desktopConfig?.hitAlpha ?? 0);
+  };
+  window.herScreenPoint = () => {
+    const p = hips.getWorldPosition(new THREE.Vector3()).project(camera);
+    return [((p.x + 1) / 2) * view.w, ((1 - p.y) / 2) * view.h];
+  };
+  let pack;
+  let fence = null;
+  const makePack = () => {
+    pack = context.createBuffer();
+    context.bindBuffer(context.PIXEL_PACK_BUFFER, pack);
+    context.bufferData(context.PIXEL_PACK_BUFFER, 4, context.STREAM_READ);
+    context.bindBuffer(context.PIXEL_PACK_BUFFER, null);
+  };
+  makePack();
+  let pointer = null;
+  let moved = false;
+  let over = false;
+  let sinceHit = 0;
+  const show = (now) => {
+    window.report.overHer = now;
+    if (now !== over) window.desktop?.overHer((over = now));
+  };
+  // after a frame is drawn: collect a read that has finished, then ask for a new one if it is due
+  const hitCheck = (dt) => {
+    if (fence && context.clientWaitSync(fence, 0, 0) !== context.TIMEOUT_EXPIRED) {
+      context.deleteSync(fence);
+      fence = null;
+      context.bindBuffer(context.PIXEL_PACK_BUFFER, pack);
+      context.getBufferSubData(context.PIXEL_PACK_BUFFER, 0, pixel);
+      context.bindBuffer(context.PIXEL_PACK_BUFFER, null);
+      show(pointer !== null && pixel[3] > desktopConfig.hitAlpha);
+    }
+    sinceHit += dt;
+    if (fence || pointer === null || !(moved || sinceHit >= desktopConfig.hitEvery)) return;
+    moved = false;
+    sinceHit = 0;
+    context.bindBuffer(context.PIXEL_PACK_BUFFER, pack);
+    context.readPixels(...bufferPixel(...pointer), 1, 1, context.RGBA, context.UNSIGNED_BYTE, 0);
+    context.bindBuffer(context.PIXEL_PACK_BUFFER, null);
+    fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    context.flush();
+  };
+  // A GPU reset loses the read's buffer and fence: until her context comes back the pointer is off her (clicks pass
+  // through), then a new buffer is made and reading starts afresh.
+  renderer.domElement.addEventListener("webglcontextlost", () => ((fence = null), show(false)));
+  renderer.domElement.addEventListener("webglcontextrestored", () => ((moved = true), makePack()));
+  if (desktop) {
+    addEventListener("pointermove", (e) => ((pointer = [e.clientX, e.clientY]), (moved = true)));
+    document.addEventListener("pointerleave", () => ((pointer = null), show(false)));
+  }
+
   let last = performance.now();
   let first = true;
   let window1 = { frames: 0, ms: 0, from: last };
@@ -554,6 +657,7 @@ if (live) {
     sun.target.position.copy(vrm.scene.position);
     sun.position.copy(vrm.scene.position).add(toSun);
     window.draw();
+    if (desktop) hitCheck(dt);
 
     window1.frames++;
     window1.ms += performance.now() - now;

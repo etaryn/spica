@@ -1,0 +1,8 @@
+{
+  "_": "Her on the desktop. tall: her standing height as a share of the screen's height. strip: the window's height as a share of the screen's height, above the taskbar. edge: CSS pixels kept between her centre and the window's ends. hitAlpha: the alpha (0-255) of the pixel under the pointer above which the pointer is on her. hitEvery: seconds between rechecks of that pixel while the pointer stays still (she may walk under or away from it).",
+  "tall": 0.25,
+  "strip": 0.38,
+  "edge": 120,
+  "hitAlpha": 24,
+  "hitEvery": 0.1
+}

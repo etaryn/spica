@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Spica O2: her VRM played in three.js and recorded in headless Chrome",
   "scripts": {
+    "live": "node live.js",
     "still": "node record.js still",
     "test": "node --test player/*.test.js"
   },

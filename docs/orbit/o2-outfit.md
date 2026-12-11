@@ -80,8 +80,8 @@ before `drape.py`.
 - a ring at her waist (under the belt) flares to the hem in rows, with real knife pleats in its shape;
 - 12 chains of 3 bones hang from her hips round the skirt, and each point is weighted to its two nearest
   chains;
-- **in the player:** the chains are spring bones (stage 1 work, with her hair) with colliders on her thighs
-  and hips, so the skirt swings and stays off her legs;
+- **in the player:** the chains swing in `o2/player/springs.js` (her Blender solver ported, as her hair does since
+  2026-12-11; VRM spring bones were dropped) kept off her thighs and hips (it keeps only her torso outline so far), so the skirt swings and stays off her legs;
 - **in Blender stills and the pose checks:** the same chains are set per pose so each tip clears her thigh
   colliders. That is enough for still poses and walking; sitting is the hardest pose and is judged on the
   prototype.
@@ -118,7 +118,7 @@ Git history keeps the hoodie. The O1 clip library and reels (paused) show the ne
    - Ethan's changes come here.
 2. **Finish:**
    - drawn detail (zip teeth, belt stitching);
-   - the spring-bone setup for the skirt and strap in the VRM;
+   - the swing setup for the skirt and strap in the player (`springs.js`);
    - the hoodie removed from the build;
    - the checks moved to the new pieces.
 3. **Rebuild from nothing,** then:

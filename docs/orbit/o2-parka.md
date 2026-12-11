@@ -107,7 +107,7 @@ points, as the top's shell does now (`carried`).
 - The 22 hem chains become her bones (`J_Sec_Parka<F|B><A–F>_<L|R>_<k>`), parented to her hips.
 - `rig_poses.settle_skirt` is generalised from the skirt's 12 chains to a list of chains with their thigh clearance, so
   the hem lifts over her thighs when she walks and lies over her lap when she sits.
-- The drawstrings and pocket bones stay as child bones that don't move for now, since the VRM has no spring bones yet.
+- The drawstrings and pocket bones stay as child bones that don't move for now, since nothing swings them yet; the player swings her bones with her own Blender solver ported (`o2/player/springs.js`), not VRM spring bones, which swung her ponytail far past its cone (DECISIONS 2026-12-11).
 
 **Shorts.** `Hot Pants` is applied into the denim's base shape. The denim's alpha mask stays on its material, in case
 it is what hides the cut-off legs; that gets checked on the first build. `Thighs_wide` or `Thighs_slim` are used only if
@@ -156,8 +156,9 @@ Other risks:
 
 - Physics (asked 2026-12-09, for a later phase): the parka moves only with her bones. Its 22 hem chains are already
   her bones but nothing swings them: `spring.py` bakes only her ponytail, bust and bob, and the VRM export writes no
-  spring bones. Next step when wanted: add the hem chains to `spring.py` for the Blender reels, and export them as VRM
-  spring bones for the player. The drawstrings would follow the same way.
+  spring bones. Next step when wanted: add the hem chains to `spring.py` for the Blender reels, and add them to
+  `o2/player/springs.config.json` for the player, whose `springs.js` is her Blender solver ported (VRM spring bones
+  were measured and dropped 2026-12-11). The drawstrings would follow the same way.
 - The face overhaul.
 - Asking bobcat about corporate use, or about putting her VRM inside the app. Ethan does this when Spica needs it.
 

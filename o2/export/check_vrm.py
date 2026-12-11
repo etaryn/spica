@@ -67,4 +67,8 @@ node_names = set(nodes.values())
 absent = sorted({s for f in faces.values() for s in f["symbols"]} - node_names)
 assert not absent, f"symbols with no mesh in the VRM: {absent}"
 assert not {"accent_face_mouth", "mouth_outline"} & node_names, "the drawn mouth and the lip shell are retired"
-print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(faces)} faces, {len(files)} textures, {len(pose['bones'])} posed bones")
+# Her swing runs live in the player (o2/player/springs.js), on her own swing bones: none of VRM's springs.
+assert "VRMC_springBone" not in j["extensions"], "her swing is the player's, not VRM's springs"
+chains = json.loads((Path(__file__).parents[1] / "player" / "springs.config.json").read_text(encoding="utf-8"))["chains"]
+assert not set(chains) - node_names, f"swing bones missing from the VRM: {sorted(set(chains) - node_names)}"
+print(f"ok: {len(bones)} humanoid bones, {len(PRESETS)} presets, {len(faces)} faces, {len(files)} textures, {len(pose['bones'])} posed bones, {len(chains)} swing chains")

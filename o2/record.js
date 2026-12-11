@@ -4,41 +4,17 @@
 //     [{ "at": 0, "emotion": "happy", "intensity": 0.8 }, { "at": 2, "react": "laugh", "seconds": 1 },
 //      { "at": 3, "accent": "smile_1", "seconds": 2 }, { "at": 4, "speak": 2.5 }] (speak: talk for that many seconds)
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { extname, join, normalize, dirname } from "node:path";
+import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
+import { serve } from "./serve.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const FFMPEG =
   process.env.FFMPEG || join(ROOT, "..", "node_modules", "ffmpeg-static", "ffmpeg.exe");
 const FPS = 30;
 const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const TYPES = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".json": "application/json",
-  ".png": "image/png",
-  ".vrm": "model/gltf-binary",
-};
-
-// Serves o2/ (player, model, node_modules) on a local port; only paths inside o2/ are served.
-function serve() {
-  const server = createServer(async (req, res) => {
-    const path = normalize(join(ROOT, decodeURIComponent(new URL(req.url, "http://x").pathname)));
-    if (!path.startsWith(ROOT)) return res.writeHead(403).end();
-    try {
-      const body = await readFile(path);
-      res
-        .writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" })
-        .end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
-}
 
 async function open(view, query = process.env.Q) {
   const server = await serve();

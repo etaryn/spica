@@ -1,10 +1,14 @@
 // The O2 player: her VRM drawn with her Blender look (baked lit, shadow and lining textures through MToon), in her arms-down pose.
 // Page query: ?view=<name from views.json>&bg=<css colour>. Sets window.ready when drawn; window.draw() redraws.
+// ?live: she lives in the window (view stage unless one is named), moving on her own; see the end of this file.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, MToonMaterial } from "@pixiv/three-vrm";
 import { createFace, seeded } from "./face.js";
 import { REEL, backdrop, reelMaterials, composer } from "./look.js";
+import { createBody } from "./body.js";
+import { createWander } from "./wander.js";
+import { createSprings } from "./springs.js";
 
 const MODEL = "/model/";
 // Blender's light, measured on a 0.8 diffuse sphere under her review light: grey = A + B * max(N.L, 0).
@@ -49,7 +53,9 @@ const HIDDEN = ["face_hidden", "hidden", "clear"];
 
 const params = new URLSearchParams(location.search);
 const views = await (await fetch("/views.json")).json();
-const view = views[params.get("view") || "chest"];
+const live = params.has("live");
+const view = views[params.get("view") || (live ? "stage" : "chest")];
+if (live) Object.assign(view, { w: innerWidth, h: innerHeight }); // the window's own size, kept as it resizes
 const reel = view.look === "reel"; // the reel presentation (look.js); other views match her Blender review render
 const look = await (await fetch(MODEL + "look.json")).json();
 const pose = await (await fetch(MODEL + "pose.json")).json();
@@ -89,8 +95,9 @@ const gl = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 const camera = view.fov
   ? new THREE.PerspectiveCamera(view.fov, view.w / view.h, 0.05, 40)
   : new THREE.OrthographicCamera();
-{
+function frame() {
   // Perspective: far enough that the frame is view.height metres tall at her. Orthographic: that height, from 6 m.
+  camera.aspect = view.w / view.h;
   const h = view.height / 2;
   const w = (h * view.w) / view.h;
   const far = view.fov ? h / Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) : 6;
@@ -104,12 +111,17 @@ const camera = view.fov
     .add(new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(far));
   camera.lookAt(centre);
 }
+frame();
 
 const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
 const gltf = await loader.loadAsync(MODEL + "spica.vrm");
 const vrm = gltf.userData.vrm;
 scene.add(vrm.scene);
+// every bone where it rests, before she is posed: her swing bones' deforms are measured from here
+vrm.scene.updateMatrixWorld(true);
+const restWorld = new Map();
+vrm.scene.traverse((o) => o.isBone && restWorld.set(o.name, o.matrixWorld.clone()));
 
 const textures = new THREE.TextureLoader();
 const tex = (name) => {
@@ -417,3 +429,148 @@ window.report = {
     ),
 };
 window.ready = true;
+
+// ---- Live. She wanders (wander.js) with her body moving live (body.js): every frame her body's bones, hips and place go
+// on her rig, her face runs as above, and her hair and bust swing live (springs.js). A click on the floor walks her there;
+// arrows walk her while held, L looks up, Space stops her. ?stats shows her frame time; window.report.live holds it, with
+// the most each kind of swing bone has swung from where its parent carries it, beside the cone it is held in.
+if (live) {
+  const bodyConfig = await (await fetch("body.config.json")).json();
+  const rig = (await (await fetch("body.fixture.json")).json()).rig;
+  const wanderConfig = await (await fetch("wander.config.json")).json();
+  const springsConfig = await (await fetch("springs.config.json")).json();
+  const springRig = await (await fetch("springs.fixture.json")).json();
+  const bounds = [0, 0];
+  const fit = () => {
+    const half = ((view.height / 2) * view.w) / view.h;
+    bounds[0] = -half + wanderConfig.edge;
+    bounds[1] = half - wanderConfig.edge;
+  };
+  fit();
+  addEventListener("resize", () => {
+    Object.assign(view, { w: innerWidth, h: innerHeight });
+    renderer.setSize(view.w, view.h);
+    maskTarget.setSize(view.w, view.h);
+    frame();
+    fit();
+  });
+  const body = createBody({ rig, config: bodyConfig });
+  const wander = createWander({
+    body,
+    config: wanderConfig,
+    random: seeded(+(params.get("seed") || Date.now() % 1e9)),
+    bounds,
+  });
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    // Live views are orthographic (no fov): straight across the screen is straight along her floor.
+    const ndc = new THREE.Vector3((e.clientX / view.w) * 2 - 1, 0, 0);
+    wander.click(ndc.unproject(camera).x);
+  });
+  addEventListener("keydown", (e) => e.repeat || wander.key(e.key, true));
+  addEventListener("keyup", (e) => wander.key(e.key, false));
+
+  const hips = vrm.humanoid.getNormalizedBoneNode("hips");
+  const hipsRest = hips.position.clone();
+  const toSun = sun.position.clone();
+
+  // Her swing bones, solved in her Blender axes and in a space that follows her place on the floor but not her facing: her
+  // Blender springs were set as she walked on the spot, so her steps, bob and turns swing them and her travel doesn't.
+  const swinging = createSprings({ rig: springRig, config: springsConfig });
+  const blenderToGltf = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
+  const gltfToBlender = blenderToGltf.clone().invert();
+  const node = (name) => vrm.scene.getObjectByName(name);
+  const parentNames = [...new Set(springRig.chains.map((c) => c.parent))];
+  const swingNodes = springRig.chains.flatMap((c) => c.bones.map((b) => node(b.name)));
+  const kindOf = {};
+  for (const c of springRig.chains) for (const b of c.bones) kindOf[b.name] = c.kind;
+  const travel = new THREE.Matrix4();
+  // a bone's deform in the springs' space: from where it rests to where it is now, less her travel
+  const deformOf = (o) =>
+    gltfToBlender
+      .clone()
+      .multiply(travel.clone().invert())
+      .multiply(o.matrixWorld)
+      .multiply(restWorld.get(o.name).clone().invert())
+      .multiply(blenderToGltf);
+  function swing(dt, yaw) {
+    vrm.scene.updateMatrixWorld(true);
+    const parents = {};
+    for (const name of parentNames) parents[name] = deformOf(node(name));
+    const facing = new THREE.Matrix4().makeRotationZ(yaw); // her turn about Blender's up
+    const { bones, swing: swung } = swinging.advance(dt, parents, facing);
+    const toParent = new THREE.Matrix4();
+    for (const o of swingNodes) {
+      // the deform back into the scene, then the bone's own turn under its parent
+      const world = travel
+        .clone()
+        .multiply(blenderToGltf)
+        .multiply(bones[o.name])
+        .multiply(gltfToBlender)
+        .multiply(restWorld.get(o.name));
+      toParent.copy(o.parent.matrixWorld).invert().multiply(world);
+      o.quaternion.setFromRotationMatrix(toParent.extractRotation(toParent));
+      o.updateMatrixWorld(true);
+    }
+    for (const name in swung) {
+      const kind = kindOf[name];
+      report.cones[kind] = Math.max(report.cones[kind] ?? 0, THREE.MathUtils.radToDeg(swung[name]));
+    }
+  }
+
+  const stats = params.has("stats")
+    ? document.body.appendChild(document.createElement("pre"))
+    : null;
+  if (stats)
+    Object.assign(stats.style, {
+      position: "fixed",
+      left: "8px",
+      top: "4px",
+      margin: 0,
+      font: "12px monospace",
+      color: "#333",
+    });
+  const report = (window.report.live = { fps: 0, frameMs: 0, cones: {} });
+  let last = performance.now();
+  let first = true;
+  let window1 = { frames: 0, ms: 0, from: last };
+
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, bodyConfig.live.maxDt);
+    last = now;
+    const f = wander.step(first ? 0 : dt);
+    for (const [bone, q] of Object.entries(f.bones))
+      if (humanOf[bone]) vrm.humanoid.getNormalizedBoneNode(humanOf[bone]).quaternion.set(...q);
+    hips.position.copy(hipsRest).add(new THREE.Vector3(...f.hips));
+    vrm.scene.position.set(f.root.x, 0, f.root.z);
+    vrm.scene.rotation.y = THREE.MathUtils.degToRad(f.root.yaw);
+    travel.makeTranslation(vrm.scene.position.x, vrm.scene.position.y, vrm.scene.position.z);
+    const { weights, gaze } = alive.step(dt);
+    vrm.lookAt.yaw = gaze.yaw;
+    vrm.lookAt.pitch = gaze.pitch;
+    showFace(weights);
+    vrm.update(first ? 0 : dt); // her humanoid, look and expressions
+    swing(first ? 0 : dt, vrm.scene.rotation.y); // her first step hangs her swing bones from where she starts
+    first = false;
+    sun.target.position.copy(vrm.scene.position);
+    sun.position.copy(vrm.scene.position).add(toSun);
+    window.draw();
+
+    window1.frames++;
+    window1.ms += performance.now() - now;
+    if (now - window1.from > 1000) {
+      report.fps = (window1.frames * 1000) / (now - window1.from);
+      report.frameMs = window1.ms / window1.frames;
+      const cones = springsConfig.kinds;
+      if (stats)
+        stats.textContent =
+          `${report.fps.toFixed(0)} fps, ${report.frameMs.toFixed(1)} ms a frame, ${view.w}x${view.h}\n` +
+          `most swing: ` +
+          Object.entries(report.cones)
+            .map(([k, d]) => `${k} ${d.toFixed(1)} of ${cones[k].cone} deg`)
+            .join(", ");
+      window1 = { frames: 0, ms: 0, from: now };
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}

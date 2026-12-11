@@ -34,7 +34,7 @@ ours and a clear event in theirs. On a phone, the face is the reel. That is the 
 
 ### The setup
 
-- The model as **VRM 1.0** (humanoid skeleton, expressions, spring bones, look-at).
+- The model as **VRM 1.0** (humanoid skeleton, expressions, look-at; no spring bones: the player swings her bones with her own Blender solver ported (`o2/player/springs.js`), not VRM spring bones, which swung her ponytail far past its cone (DECISIONS 2026-12-11)).
 - Run in **three.js with `@pixiv/three-vrm`**, MToon shading, a soft rim, bloom.
 - Motion in **layers that run every frame**: idle (breath, sway), blinks, eye movement, look-at,
   expressions on cues, lip sync from her voice, gestures blended with cross-fades.
@@ -83,7 +83,7 @@ before the gate before it passes.
 - Map her VRoid-named bones to VRM's humanoid set; a check asserts every required bone.
 - Expressions: VRM presets (blink, blink L/R, look up/down/left/right, `aa ih ou ee oh`, happy,
   angry, sad, relaxed, surprised) from her `Fcl_` keys; the 32 as custom expressions.
-- Spring bones for ponytail, bob and bust.
+- Swing for ponytail, bob and bust: her Blender solver ported to the player (`springs.js`, 2026-12-11).
 - Brows over the fringe and her layered eyes by `renderOrder`; hoodie arm shapes as morphs set
   from the arm angle in JS.
 - **Gate:** a still of her in the player, chest-up, next to her current Blender render. Ethan
@@ -96,7 +96,7 @@ How it differs from the plan above:
 - **Not MToon's look, her own.** Every procedural material is baked to lit, shadow and lining textures; MToon only switches
   between them, with Blender's light cut measured exactly (`DECISIONS.md`). So her look carries over unchanged rather than
   being re-tuned.
-- Spring bones, look-at and the arms-down pose live in the player, not the VRM (tunable without re-exporting).
+- Her swing, look-at and the arms-down pose live in the player, not the VRM (tunable without re-exporting).
 - Three export faults found by measuring and fixed: shape keys through subdivision, more than 4 bone weights, and Blender
   bending the cage before subdividing (an arms-down corrective, up to 2.5 cm on the hoodie).
 - Left for later stages: the 32 expressions (their drawn mouths and tears are textures and objects Blender swaps), the binary

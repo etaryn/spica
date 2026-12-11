@@ -1,5 +1,6 @@
 {
-  "_": "Camera views shared by the player and the Blender reference still. centre is in Blender metres (x right, y back, z up); height is how many metres the frame shows top to bottom at her; az turns the camera round her, 0 is the front. fov (degrees, vertical) makes it a perspective camera; look 'reel' is the player's reel presentation (look.js), player only.",
+  "_": "Camera views shared by the player and the Blender reference still. centre is in Blender metres (x right, y back, z up); height is how many metres the frame shows top to bottom at her; az turns the camera round her, 0 is the front. fov (degrees, vertical) makes it a perspective camera; look 'reel' is the player's reel presentation (look.js), player only. stage is the live page's: the window's own size, her floor near the bottom and her height under half of it.",
+  "stage": { "centre": [0, 0, 1.45], "height": 3.45, "w": 1920, "h": 1080, "az": 0 },
   "chest": { "centre": [0, -0.02, 1.3], "height": 0.9, "w": 1080, "h": 1920, "az": 0 },
   "face": { "centre": [0, -0.05, 1.445], "height": 0.3, "w": 900, "h": 900, "az": 0 },
   "faceq": { "centre": [0, -0.05, 1.445], "height": 0.3, "w": 900, "h": 900, "az": 35 },

@@ -14,6 +14,7 @@ OUT = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
 (OUT / "tex").mkdir(parents=True, exist_ok=True)
 BUILD = Path(bpy.data.filepath).parent / "build"
 sys.path.insert(0, str(BUILD))
+import clips  # noqa: E402
 import face_parts  # noqa: E402
 import face_recipes  # noqa: E402
 import rig_poses  # noqa: E402
@@ -427,6 +428,10 @@ def plain(mat, image=None, colour=(1, 1, 1), blend=False):
         if blend:
             t.links.new(tex.outputs["Alpha"], p.inputs["Alpha"])
     t.links.new(p.outputs[0], out.inputs[0])
+
+
+# 0. Her bob's swing bones, made and weighted as her clips get them, so the player can swing them live (o2/player/springs.js).
+clips.add_bob_bones(ARM)
 
 
 # 1. Her resting pose, read before anything changes: arm turns in the player's normalised bone space, and every shape key that is on.

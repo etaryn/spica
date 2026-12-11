@@ -322,6 +322,27 @@ def add_bob_bones(arm):
         groups[second[i]].add([i], float(weight[i] * share[i]), "REPLACE")
 
 
+def stance(arm):
+    """Puts her in her arms-down stance; returns each bone's rotation there, and its turn from rest to there in world axes."""
+    rp.apply(arm, "arms_down")
+    bpy.context.view_layer.update()
+    down = {pb.name: pb.rotation_quaternion.copy() for pb in arm.pose.bones}
+    standing = {pb.name: pb.matrix.to_quaternion() @ pb.bone.matrix_local.to_quaternion().inverted() for pb in arm.pose.bones}
+    return down, standing
+
+
+def pose_frame(arm, turns, at, down, standing):
+    """Poses one frame of a clip: each turn laid over her stance, and her hips moved by `at`."""
+    for bone, q in turns.items():
+        pb = arm.pose.bones[bone]
+        held = standing[pb.parent.name] if pb.parent else Quaternion()
+        q = held.inverted() @ q @ held  # a turn in her axes as she stands: a forearm hangs, so its bend is about her X, not the T-pose arm's
+        rest = pb.bone.matrix_local.to_quaternion()
+        pb.rotation_quaternion = rest.inverted() @ q @ rest @ down[bone]
+    hips = arm.pose.bones[HIPS]
+    hips.location = hips.bone.matrix_local.to_quaternion().inverted() @ at
+
+
 def build(arm, name):
     function, length, loops = CLIPS[name]
     old = bpy.data.actions.get("clip_" + name)
@@ -329,30 +350,21 @@ def build(arm, name):
         bpy.data.actions.remove(old)
     arm.animation_data_create()
     arm.animation_data.action = None
-    rp.apply(arm, "arms_down")
-    bpy.context.view_layer.update()
+    down, standing = stance(arm)
     action = bpy.data.actions.new("clip_" + name)
     action.use_fake_user = True
     arm.animation_data.action = action
-    down = {pb.name: pb.rotation_quaternion.copy() for pb in arm.pose.bones}
-    standing = {pb.name: pb.matrix.to_quaternion() @ pb.bone.matrix_local.to_quaternion().inverted() for pb in arm.pose.bones}  # each bone's turn from rest to her arms-down stance
     for bone in json.loads(arm["arms_down"]):
         pb = arm.pose.bones[bone]
         pb.keyframe_insert("rotation_quaternion", frame=1)
         pb.keyframe_insert("location", frame=1)
     hips = arm.pose.bones[HIPS]
-    to_bone = hips.bone.matrix_local.to_quaternion().inverted()
     last = 2 * length if loops else length
     for f in range(1, last + 1):
         turns, at = function(arm, f)
-        for bone, q in turns.items():
-            pb = arm.pose.bones[bone]
-            held = standing[pb.parent.name] if pb.parent else Quaternion()
-            q = held.inverted() @ q @ held  # a turn in her axes as she stands: a forearm hangs, so its bend is about her X, not the T-pose arm's
-            rest = pb.bone.matrix_local.to_quaternion()
-            pb.rotation_quaternion = rest.inverted() @ q @ rest @ down[bone]
-            pb.keyframe_insert("rotation_quaternion", frame=f)
-        hips.location = to_bone @ at
+        pose_frame(arm, turns, at, down, standing)
+        for bone in turns:
+            arm.pose.bones[bone].keyframe_insert("rotation_quaternion", frame=f)
         hips.keyframe_insert("location", frame=f)
     if name == "sit_edge":
         bpy.context.scene.frame_set(1)

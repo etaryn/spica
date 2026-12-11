@@ -1,0 +1,102 @@
+{
+  "_": "Her body's numbers. idle, walk, lookUp, sitEdge: the timings and gait tables of her clips (assets/model_v2/build/clips.py), in seconds or frames at fps; each clip's pose amplitudes stay in body.js, line for line as clips.py writes them, so a change to a clip is made in clips.py, ported and proved again by the fixture; gait tables in degrees through one step of one leg, from heel strike (0); foot: her sole points from her ankle and toe (m). live drives her: maxDt caps a step (s). Walking: a spot nearer than minWalk (m) isn't worth a walk; brake (m) is where she starts slowing for one, down to slowest (share of her pace), and she is there within arrive (m); her stride is minStride of its full length when she barely moves and full by fullAt of her pace; a walk starts and ends with a foot at stopAt of its step (mid-stance: that ankle right under her, the other leg passing it), and stopping she brakes her step evenly into one, from no less than minCadence of her own pace and no harder than stopDecel (cycles/s^2) unless sent to a spot; she sets off once within walkWithin degrees of her heading; her step done, her planted foot is let go and she may turn, and her walk has settled once its weight is below settledAt; matchDistance plays her walk by how far her planted foot goes (1: her body moves evenly) rather than by time (0: her clip plays evenly). warp: sent to a spot, she fits the strides of her last steps (up to ahead of them) to land there, none shorter than least of itself. headLeadMax (degrees) is the most her head leads her body in a turn; breath is the breathing laid over moves without their own (degrees). springs: each changing quantity follows a critically damped spring, omega (1/s) its quickness, cap the most of a change it pulls on at once (speed and weights in shares, turn and head in degrees).",
+  "fps": 24,
+  "idle": {
+    "period": 4
+  },
+  "walk": {
+    "cycleFrames": 32,
+    "hipFlex": [
+      [0, 22],
+      [0.15, 18],
+      [0.5, -9],
+      [0.6, -4],
+      [0.75, 15],
+      [0.87, 24]
+    ],
+    "kneeFlex": [
+      [0, 3],
+      [0.12, 14],
+      [0.4, 5],
+      [0.5, 24],
+      [0.6, 40],
+      [0.72, 58],
+      [0.88, 22],
+      [0.96, 3]
+    ],
+    "ankleUp": [
+      [0, 0],
+      [0.08, -6],
+      [0.4, 8],
+      [0.5, 2],
+      [0.6, -16],
+      [0.7, -6],
+      [0.85, 2]
+    ],
+    "toesLift": [0.62, 0.1]
+  },
+  "lookUp": {
+    "delay": 0.2917,
+    "rise": 0.8333
+  },
+  "sitEdge": {
+    "period": 4,
+    "drop": 0.335
+  },
+  "foot": {
+    "heel": [0, 0.035, -0.127],
+    "ball": [0, 0, -0.0401],
+    "toeTip": [0, -0.0713, -0.0401],
+    "soleZ": -0.0318
+  },
+  "live": {
+    "maxDt": 0.05,
+    "brake": 0.45,
+    "arrive": 0.03,
+    "headLeadMax": 25,
+    "breath": {
+      "chest": -0.5,
+      "upperChest": -0.6
+    },
+    "slowest": 0.35,
+    "fullAt": 0.5,
+    "minStride": 0.5,
+    "minCadence": 0.6,
+    "stopDecel": 2,
+    "matchDistance": 1,
+    "stopAt": 0.335,
+    "minWalk": 0.15,
+    "warp": {
+      "least": 0.1,
+      "ahead": 3
+    },
+    "walkWithin": 15,
+    "springs": {
+      "speed": {
+        "omega": 4,
+        "cap": 0.5
+      },
+      "walk": {
+        "omega": 6,
+        "cap": 0.6
+      },
+      "look": {
+        "omega": 6,
+        "cap": 0.6
+      },
+      "warp": {
+        "omega": 8,
+        "cap": 0.5
+      },
+      "turn": {
+        "omega": 7,
+        "cap": 40
+      },
+      "head": {
+        "omega": 14,
+        "cap": 40
+      }
+    },
+    "settledAt": 0.02
+  }
+}

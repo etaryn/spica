@@ -212,7 +212,14 @@ Ethan asks.
   9 emotions at an intensity, her 16 named faces (empty until Ethan draws them; an empty one is skipped), Rin's beats
   shared by the player (`o2/player/face.js`, `npm test` in `o2/`) and the reels (`build/face_beats.py`).
   **Model work wrapped up 2026-12-10:** the clip library and rig checks build on the parka, and the reels, scroll
-  preview and sprites render. Next is the reel formats; what stays open on her model is in `docs/orbit/o2-model-open.md`.
+  preview and sprites render. Before the reel formats comes her live motion (below); what stays open on her model is in `docs/orbit/o2-model-open.md`.
+- **Live motion** (`docs/orbit/o2-live-motion.md`): she wanders and is steered live in the player, M1 a blank screen
+  (built 2026-12-11, at Ethan's gate), M2 a transparent desktop window. `cd o2 && npm run live` serves
+  `?live` (`&stats` for fps and swing). Her moves are ported from `clips.py` into `o2/player/body.js`, her wandering is
+  `wander.js`, and her hair and bust swing in `springs.js`, her Blender `spring.py` ported (the VRM has no springs).
+  Fixtures from Blender prove the ports (`o2/export/body_fixture.py`, `spring_fixture.py`); rewrite them after a change
+  to her clips or springs. Rebuild clips as the whole library (`-- idle,walk,look_up,sit_edge`): a partial build rewrites
+  `clips.json` with only those clips.
 - v1 build: `sh assets/model/build/run.sh [palette]`; check: `check_model.py` (see README). All colours
   live in `assets/model/build/palette.py`. v1 has its own 25 expressions and spring bones.
 - `.blend`, `.vrm`, textures and renders are git-ignored (the VRoid samples' licence forbids

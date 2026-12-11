@@ -1,6 +1,6 @@
 # Orbit O2: live motion, her moving on a blank screen and on the desktop
 
-Design doc, 2026-12-11. Status: settled with Ethan (2026-12-11); M1 built and passed Ethan's gate (2026-12-11); M2a built and passed Ethan's gate (2026-12-11); M2b built (2026-12-11), waiting on Ethan's gate.
+Design doc, 2026-12-11. Status: settled with Ethan (2026-12-11); M1 built and passed Ethan's gate (2026-12-11); M2a built and passed Ethan's gate (2026-12-11); M2b built and passed Ethan's gate (2026-12-11: "the basics work for now"). Next: more physics and dynamic movement.
 
 ## Intent
 

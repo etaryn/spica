@@ -215,7 +215,7 @@ Ethan asks.
   preview and sprites render. Before the reel formats comes her live motion (below); what stays open on her model is in `docs/orbit/o2-model-open.md`.
 - **Live motion** (`docs/orbit/o2-live-motion.md`): she wanders and is steered live in the player, M1 a blank screen
   (built 2026-12-11, gate passed), M2 her desktop (M2a built 2026-12-11, gate passed: she walks the taskbar's top edge in a
-  transparent, click-through window; M2b built 2026-12-11, at Ethan's gate: the window is the whole screen, `S` sits her on the
+  transparent, click-through window; M2b built 2026-12-11, gate passed ("the basics work for now"; next: more physics and dynamic movement): the window is the whole screen, `S` sits her on the
   taskbar's edge, a drag picks her up, she dangles, falls and lands). `cd o2 && npm run live` serves `?live` (`&stats` for fps and
   swing); `npm run desktop` runs her on the desktop (Electron, tray to quit), `-- --check` checks it. Her moves are ported from `clips.py` into `o2/player/body.js`, her wandering is
   `wander.js`, and her hair and bust swing in `springs.js`, her Blender `spring.py` ported (the VRM has no springs).

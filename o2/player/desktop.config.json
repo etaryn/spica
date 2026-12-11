@@ -1,8 +1,13 @@
 {
-  "_": "Her on the desktop. tall: her standing height as a share of the screen's height. strip: the window's height as a share of the screen's height, above the taskbar. edge: CSS pixels kept between her centre and the window's ends. hitAlpha: the alpha (0-255) of the pixel under the pointer above which the pointer is on her. hitEvery: seconds between rechecks of that pixel while the pointer stays still (she may walk under or away from it).",
+  "_": "Her on the desktop. tall: her standing height as a share of the screen's height. edge: CSS pixels kept between her centre and the window's ends. hitAlpha: the alpha (0-255) of the pixel under the pointer above which the pointer is on her. hitEvery: seconds between rechecks of that pixel while the pointer stays still (she may walk under or away from it). gapTop: pixels her window stops short of the screen's top, so Windows doesn't take a whole-screen topmost window for a full-screen app. dragStart: CSS pixels a press on her must move before it picks her up; less is a click. held: how surprised she looks while held (face, 0 to 1), and for how many seconds after she lands (faceFor).",
   "tall": 0.25,
-  "strip": 0.38,
   "edge": 120,
   "hitAlpha": 24,
-  "hitEvery": 0.1
+  "hitEvery": 0.1,
+  "gapTop": 1,
+  "dragStart": 6,
+  "held": {
+    "face": 0.8,
+    "faceFor": 1.5
+  }
 }

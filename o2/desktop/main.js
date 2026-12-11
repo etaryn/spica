@@ -1,5 +1,5 @@
-// Her on the desktop: a transparent, frameless window along the top of the primary screen's taskbar, above other
-// windows and below the taskbar, showing the live player in its desktop mode. Clicks pass through it except where she
+// Her on the desktop: a transparent, frameless window over the whole primary screen, above other windows and the
+// taskbar, showing the live player in its desktop mode; her floor is the taskbar's top edge. Clicks pass through it except where she
 // is drawn (the page says when the pointer is on her). A tray icon quits. Runs on this machine only, loading her
 // git-ignored model: it is never packaged or shared.
 //   npm run desktop             she lives on the desktop
@@ -18,14 +18,15 @@ const config = JSON.parse(
 let win;
 let tray;
 
-// the window: the primary screen's work area from side to side, desktop.strip of the screen tall, its bottom on the
-// work area's bottom (the taskbar's top edge); returns the screen's height
+// the window: the whole primary screen but desktop.gapTop pixels at its top; her floor is the work area's bottom (the
+// taskbar's top edge), as a line inside it. Returns what the page needs to place her.
 function place() {
   const display = screen.getPrimaryDisplay();
+  const { x, y, width, height } = display.bounds;
+  const top = y + config.gapTop;
+  win.setBounds({ x, y: top, width, height: height - config.gapTop });
   const area = display.workArea;
-  const height = Math.round(display.size.height * config.strip);
-  win.setBounds({ x: area.x, y: area.y + area.height - height, width: area.width, height });
-  return display.size.height;
+  return { screenHeight: height, floorY: area.y + area.height - top };
 }
 
 // a small disc in her parka's palest blue, drawn here so the app carries no image file
@@ -54,13 +55,13 @@ app.whenReady().then(async () => {
     backgroundColor: "#00000000",
     webPreferences: { preload: join(HERE, "preload.cjs"), backgroundThrottling: false },
   });
-  const screenHeight = place();
-  win.setAlwaysOnTop(true, "floating");
+  const stage = place();
+  win.setAlwaysOnTop(true, "pop-up-menu"); // above the taskbar: her legs hang over it when she sits
   win.setIgnoreMouseEvents(true, { forward: true });
   ipcMain.on("over-her", (_event, on) => win.setIgnoreMouseEvents(!on, { forward: true }));
   screen.on("display-metrics-changed", () => win.webContents.send("screen", place()));
   await win.loadURL(
-    `http://127.0.0.1:${server.address().port}/player/index.html?live&desktop&screenH=${screenHeight}`,
+    `http://127.0.0.1:${server.address().port}/player/index.html?live&desktop&screenH=${stage.screenHeight}&floorY=${stage.floorY}`,
   );
   win.showInactive();
 

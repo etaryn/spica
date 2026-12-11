@@ -1,5 +1,5 @@
 {
-  "_": "Her wandering. choices: what she does next on her own, each with its weight and how long it lasts (seconds, min and max; a walk lasts until she is there). A walk goes walk metres (min and max) one way or the other, turning back at her floor's edges, and keeps margin (m) from them. resumeAfter: seconds she stays as Ethan left her, after his last steer has played out, before she wanders again. edge: metres the live page keeps between her centre and the window's sides, which make her floor.",
+  "_": "Her wandering. choices: what she does next on her own, each with its weight and how long it lasts (seconds, min and max; a walk lasts until she is there). A sit has her sit on her floor's edge for a while, then stand. A walk goes walk metres (min and max) one way or the other, turning back at her floor's edges, and keeps margin (m) from them. resumeAfter: seconds she stays as Ethan left her, after his last steer has played out, before she wanders again. edge: metres the live page keeps between her centre and the window's sides, which make her floor.",
   "choices": {
     "stand": {
       "weight": 3,
@@ -11,6 +11,10 @@
     },
     "walk": {
       "weight": 3
+    },
+    "sit": {
+      "weight": 1,
+      "seconds": [8, 20]
     }
   },
   "walk": [0.4, 1.5],

@@ -432,6 +432,16 @@ def plain(mat, image=None, colour=(1, 1, 1), blend=False):
 
 # 0. Her bob's swing bones, made and weighted as her clips get them, so the player can swing them live (o2/player/springs.js).
 clips.add_bob_bones(ARM)
+# Her parka's seat shape, made in her seated pose as her sit clip makes it; the player drives it by how far she sits.
+_down, _standing = clips.stance(ARM)
+clips.pose_frame(ARM, *clips.sit_edge(ARM, 1), _down, _standing)
+bpy.context.view_layer.update()
+clips.add_seat_shapes(ARM)
+for ob in bpy.data.objects:
+    if ob.type == "MESH" and ob.data.shape_keys and "sit_seat" in ob.data.shape_keys.key_blocks:
+        ob.data.shape_keys.key_blocks["sit_seat"].value = 0.0  # off at rest: she stands
+rig_poses.reset(ARM)
+bpy.context.view_layer.update()
 
 
 # 1. Her resting pose, read before anything changes: arm turns in the player's normalised bone space, and every shape key that is on.

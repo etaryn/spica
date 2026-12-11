@@ -165,3 +165,188 @@ test("a stalled step moves her no further than one capped step", () => {
   for (const x of [a, b]) run(x, 3, [{ at: 0, run: (y) => y.walkDir(1) }]);
   assert.equal(a.step(3).root.x, b.step(config.live.maxDt).root.x);
 });
+
+// ---- Sitting on her floor's edge.
+
+test("told to sit, she crouches and lowers herself onto the edge, then stands back up on her feet", () => {
+  const b = body();
+  const sat = run(b, config.sit.settle + 1, [{ at: 0.5, run: (x) => x.sit() }]).at(-1);
+  assert.ok(sat.seat >= config.sit.seated, `seat ${sat.seat}`);
+  assert.ok(Math.abs(sat.root.y + config.sit.seatHeight) < 0.01, `root ${sat.root.y}`);
+  const up = run(b, config.sit.settle + 1, [{ at: 0, run: (x) => x.stand() }]).at(-1);
+  assert.ok(up.seat <= 0.01 && Math.abs(up.root.y) < 0.002, `seat ${up.seat}, root ${up.root.y}`);
+  const standing = run(body(), 0.5).at(-1);
+  for (const i of [0, 1])
+    assert.ok(
+      Math.abs(up.feet[i][1] - standing.feet[i][1]) < 0.01,
+      `ankle ${i} at ${up.feet[i][1]}`,
+    );
+});
+
+test("sent to a spot while sitting, she stands up first and walks there", () => {
+  const b = body();
+  run(b, config.sit.settle + 1, [{ at: 0, run: (x) => x.sit() }]);
+  const end = run(b, 14, [{ at: 0, run: (x) => x.walkTo(1.2) }]).at(-1);
+  assert.ok(
+    Math.abs(end.root.x - 1.2) < 0.03 && end.seat < 0.01,
+    `at ${end.root.x}, seat ${end.seat}`,
+  );
+});
+
+test("sitting down and standing up, mid-walk and mid-look too, are never jerkier than her own moves", () => {
+  const changes = peakAcceleration(
+    run(body(), 20, [
+      { at: 0.5, run: (b) => b.walkTo(1.5) },
+      { at: 1.3, run: (b) => b.sit() }, // mid-stride
+      { at: 6, run: (b) => b.lookUp() }, // stands her up, then looks
+      { at: 7, run: (b) => b.sit() }, // mid-look
+      { at: 12, run: (b) => b.walkDir(-1) }, // stands her up, then walks
+      { at: 16, run: (b) => b.walkDir(0) },
+    ]),
+  );
+  assert.deepEqual(jumps(changes, ownLimits(body)), []);
+});
+
+// ---- Picked up, held, dropped.
+
+const chestOf = (f) => {
+  const r = (f.root.roll * Math.PI) / 180;
+  return [f.root.x - Math.sin(r) * config.held.chest, f.root.y + Math.cos(r) * config.held.chest];
+};
+
+test("held and dragged to and fro, her chest stays at the grab and her swing stays within its limit", () => {
+  const b = body();
+  b.step(DT);
+  b.grab(0.1, 1.3);
+  let worst = 0;
+  let roll = 0;
+  for (let t = 0; t < 8; t += DT) {
+    const x = Math.sin(t * 3) * 0.8;
+    const y = 2 + 0.3 * Math.sin(t * 2);
+    b.drag(x, y);
+    const f = b.step(DT);
+    roll = Math.max(roll, Math.abs(f.root.roll));
+    if (t > 2) worst = Math.max(worst, Math.hypot(chestOf(f)[0] - x, chestOf(f)[1] - y));
+  }
+  assert.ok(worst < 0.02, `her chest strays ${worst.toFixed(3)} m from the grab`);
+  assert.ok(roll > 2, "she doesn't swing at all");
+  assert.ok(roll <= config.held.maxRoll + 1e-9, `she swings ${roll.toFixed(1)} degrees`);
+});
+
+test("dropped from 3 m, she falls, lands on her floor and stands facing the screen", () => {
+  const b = body();
+  b.step(DT);
+  b.grab(0, config.held.chest);
+  for (let t = 0; t < 1; t += DT) {
+    b.drag(0, config.held.chest + 3 * Math.min(t * 2, 1));
+    b.step(DT);
+  }
+  b.drop();
+  const frames = run(b, Math.sqrt((2 * 3) / config.fall.gravity) + 2.5);
+  const end = frames.at(-1);
+  assert.equal(end.held, null);
+  assert.ok(
+    Math.abs(end.root.y) < 0.002 && Math.abs(end.root.roll) < 0.5 && Math.abs(end.root.yaw) < 1,
+  );
+  assert.ok(!b.busy, "still busy after landing");
+  for (const f of frames) assert.ok(f.root.y >= -0.005, `she went through her floor: ${f.root.y}`);
+  assert.ok(
+    frames.some((f) => f.held === "falling"),
+    "she never fell",
+  );
+});
+
+test("held, falling and landing, she never jumps from one frame to the next", () => {
+  const b = body();
+  run(b, 1, [{ at: 0.2, run: (x) => x.walkTo(1) }]); // grabbed mid-stride
+  const at = b.state().root;
+  b.grab(at.x + 0.3, 1.0); // grabbed off her chest: the offset closes smoothly
+  const frames = [b.state()];
+  for (let t = 0; t < 3; t += DT) {
+    b.drag(at.x + 0.3 + t, 1.0 + t);
+    frames.push(b.step(DT));
+  }
+  b.drop();
+  frames.push(...run(b, 4));
+  for (let k = 1; k < frames.length; k++) {
+    const [a, c] = [frames[k - 1].root, frames[k].root];
+    const moved = Math.hypot(c.x - a.x, c.y - a.y);
+    assert.ok(moved < 0.15, `a ${moved.toFixed(3)} m jump at frame ${k}`);
+    assert.ok(
+      Math.abs(c.roll - a.roll) < 5,
+      `a ${Math.abs(c.roll - a.roll)} degree jump at frame ${k}`,
+    );
+  }
+});
+
+test("dropped below her floor or past its end, she rises onto it and walks back in", () => {
+  const b = createBody({ rig, config, bounds: [-1, 1] });
+  b.step(DT);
+  b.grab(0, config.held.chest);
+  for (let t = 0; t < 1; t += DT) {
+    b.drag(1.6 * Math.min(t * 2, 1), config.held.chest - 0.3);
+    b.step(DT);
+  }
+  b.drop();
+  const frames = run(b, 12);
+  const end = frames.at(-1);
+  assert.ok(Math.abs(end.root.y) < 0.002, `root ${end.root.y}`);
+  assert.ok(end.root.x <= 1 + 0.03, `she stays past her floor's end at ${end.root.x}`);
+  for (let k = 1; k < frames.length; k++)
+    assert.ok(Math.abs(frames[k].root.y - frames[k - 1].root.y) < 0.05, `a jump at ${k}`);
+});
+
+// ---- What can happen to her while she is held.
+
+test("keys while she is held do nothing: S, arrows and looks wait for her own feet", () => {
+  const b = body();
+  b.step(DT);
+  b.grab(0, config.held.chest);
+  b.sit();
+  b.walkDir(1);
+  b.lookUp();
+  for (let t = 0; t < 3; t += DT) {
+    b.drag(0, config.held.chest + 0.5);
+    b.step(DT);
+  }
+  b.drop();
+  const frames = run(b, 4);
+  for (let k = 1; k < frames.length; k++)
+    assert.ok(Math.abs(frames[k].root.y - frames[k - 1].root.y) < 0.15, `a jump at ${k}`);
+  assert.ok(frames.at(-1).seat < 0.01 && Math.abs(frames.at(-1).root.x) < 0.05);
+});
+
+test("snatched from her seat and dropped below her floor, she rises onto it without a jump", () => {
+  const b = body();
+  run(b, config.sit.settle + 1, [{ at: 0, run: (x) => x.sit() }]);
+  const r = b.state().root;
+  b.grab(r.x, r.y + config.held.chest);
+  const frames = [b.state()];
+  for (let k = 0; k < 6; k++) {
+    b.drag(r.x, r.y + config.held.chest - (0.1 * (k + 1)) / 6); // a quick flick down
+    frames.push(b.step(DT));
+  }
+  b.drop();
+  frames.push(...run(b, 5));
+  for (let k = 1; k < frames.length; k++)
+    assert.ok(
+      Math.abs(frames[k].root.y - frames[k - 1].root.y) < 0.05,
+      `a ${frames[k].root.y} jump at ${k}`,
+    );
+  assert.ok(Math.abs(frames.at(-1).root.y) < 0.002, `she ends at ${frames.at(-1).root.y}`);
+});
+
+test("held through slow frames, the pointer's smoothed copy never overshoots, and a zero step breaks nothing", () => {
+  const b = body();
+  b.step(DT);
+  b.grab(0, config.held.chest);
+  b.drag(0.3, config.held.chest);
+  b.step(0);
+  let f;
+  for (let k = 0; k < 20; k++) f = b.step(config.live.maxDt);
+  assert.ok(Number.isFinite(f.root.x) && Number.isFinite(f.root.roll), "her state went NaN");
+  assert.ok(
+    Math.abs(f.root.roll) < 10,
+    `a pointer move of 0.3 m on slow frames swung her ${f.root.roll} degrees`,
+  );
+});

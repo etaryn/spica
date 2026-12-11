@@ -2,7 +2,8 @@
 // Page query: ?view=<name from views.json>&bg=<css colour>. Sets window.ready when drawn; window.draw() redraws.
 // ?live: she lives in the window (view stage unless one is named), moving on her own; see the end of this file.
 // ?desktop (with ?live): her on the desktop, in the Electron app: no background, the screen's own pixel density, her
-// soles on the window's bottom and her height desktop.tall of the screen (stage.js); &screenH=<CSS px> the screen's height.
+// soles on her floor line and her height desktop.tall of the screen (stage.js); &screenH=<CSS px> the screen's height,
+// &floorY=<CSS px from the window's top> her floor line (the window's bottom unless given).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, MToonMaterial } from "@pixiv/three-vrm";
@@ -446,7 +447,8 @@ window.ready = true;
 
 // ---- Live. She wanders (wander.js) with her body moving live (body.js): every frame her body's bones, hips and place go
 // on her rig, her face runs as above, and her hair and bust swing live (springs.js). A click on the floor walks her there;
-// arrows walk her while held, L looks up, Space stops her. ?stats shows her frame time; window.report.live holds it, with
+// arrows walk her while held, L looks up, S sits her or stands her up, Space stops her; on the desktop a drag on her
+// picks her up and carries her. ?stats shows her frame time; window.report.live holds it, with
 // the most each kind of swing bone has swung from where its parent carries it, beside the cone it is held in.
 if (live) {
   const bodyConfig = await (await fetch("body.config.json")).json();
@@ -459,6 +461,7 @@ if (live) {
   const herHeight = new THREE.Box3().setFromObject(vrm.scene, true).max.y;
   window.report.herHeight = herHeight;
   let screenHeight = +(params.get("screenH") || screen.height);
+  let floorY = params.has("floorY") ? +params.get("floorY") : undefined;
   const bounds = [0, 0];
   const fit = () => {
     if (desktop) {
@@ -466,6 +469,7 @@ if (live) {
         screenHeight,
         width: view.w,
         height: view.h,
+        floorY,
         tall: desktopConfig.tall,
         herHeight,
         edge: desktopConfig.edge,
@@ -487,14 +491,14 @@ if (live) {
     frame();
     fit();
   });
-  const body = createBody({ rig, config: bodyConfig });
+  const body = createBody({ rig, config: bodyConfig, bounds });
   const wander = createWander({
     body,
     config: wanderConfig,
     random: seeded(+(params.get("seed") || Date.now() % 1e9)),
     bounds,
   });
-  window.desktop?.onScreen((h) => ((screenHeight = h), fit()));
+  window.desktop?.onScreen((s) => ((screenHeight = s.screenHeight), (floorY = s.floorY), fit()));
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (desktop) return; // on the desktop a click on her gives her the keys; it doesn't walk her
     // Live views are orthographic (no fov): straight across the screen is straight along her floor.
@@ -600,9 +604,13 @@ if (live) {
   let moved = false;
   let over = false;
   let sinceHit = 0;
+  let press = null; // a press on her: where it began, and whether it has become a drag
   const show = (now) => {
+    now ||= press !== null; // she keeps the pointer while pressed or held, wherever it goes
     window.report.overHer = now;
-    if (now !== over) window.desktop?.overHer((over = now));
+    if (now === over) return;
+    over = now;
+    window.desktop?.overHer(now);
   };
   // after a frame is drawn: collect a read that has finished, then ask for a new one if it is due
   const hitCheck = (dt) => {
@@ -628,10 +636,69 @@ if (live) {
   // through), then a new buffer is made and reading starts afresh.
   renderer.domElement.addEventListener("webglcontextlost", () => ((fence = null), show(false)));
   renderer.domElement.addEventListener("webglcontextrestored", () => ((moved = true), makePack()));
+  // A press on her that moves past desktop.dragStart pixels picks her up there and carries her; less is a click (her
+  // window takes the keys). The press captures the pointer, so a drag faster than her hit test keeps her.
+  const canvas = renderer.domElement;
+  const toStage = (x, y) => {
+    const p = new THREE.Vector3((x / view.w) * 2 - 1, 1 - (y / view.h) * 2, 0).unproject(camera);
+    return [p.x, p.y]; // orthographic: x along her floor, y up from it
+  };
   if (desktop) {
-    addEventListener("pointermove", (e) => ((pointer = [e.clientX, e.clientY]), (moved = true)));
+    addEventListener("pointermove", (e) => {
+      pointer = [e.clientX, e.clientY];
+      moved = true;
+      if (!press) return;
+      if (
+        !press.dragging &&
+        Math.hypot(e.clientX - press.x, e.clientY - press.y) > desktopConfig.dragStart
+      ) {
+        press.dragging = true;
+        wander.grab(...toStage(press.x, press.y));
+      }
+      if (press.dragging) wander.drag(...toStage(e.clientX, e.clientY));
+    });
     document.addEventListener("pointerleave", () => ((pointer = null), show(false)));
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!over || e.button !== 0 || !e.isPrimary) return;
+      press = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    const letGo = (e) => {
+      if (!press) return;
+      if (press.dragging) wander.drop();
+      press = null;
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      show(false); // clicks pass through again until the hit test finds the pointer still on her
+      moved = true;
+    };
+    canvas.addEventListener("pointerup", letGo);
+    canvas.addEventListener("pointercancel", letGo);
+    // a press whose release never comes (the pointer taken by a system dialog, the window switched away from) lets her
+    // go, or her whole-screen window would keep every click
+    canvas.addEventListener("lostpointercapture", letGo);
+    addEventListener("blur", () => press && letGo({ pointerId: press.id }));
   }
+
+  // Held, she looks surprised, and for a moment after she lands; sitting, her parka's seat shape takes the edge.
+  const [restFace, restAmount] = (params.get("emotion") || "neutral").split(":");
+  let wasHeld = null;
+  let surprise = 0;
+  const seatShapes = [];
+  vrm.scene.traverse((o) => {
+    const i = o.morphTargetDictionary?.sit_seat;
+    if (i !== undefined) seatShapes.push([o, i]);
+  });
+  const react = (f, dt) => {
+    if (f.held && !wasHeld) {
+      alive.setEmotion("surprised", desktopConfig?.held.face ?? 1);
+      surprise = 0; // picked up again before her surprise had passed
+    }
+    if (!f.held && wasHeld) surprise = desktopConfig?.held.faceFor ?? 0;
+    if (surprise > 0 && (surprise -= dt) <= 0)
+      alive.setEmotion(restFace, restAmount === undefined ? 1 : +restAmount);
+    wasHeld = f.held;
+    for (const [o, i] of seatShapes) o.morphTargetInfluences[i] = f.seat;
+  };
 
   let last = performance.now();
   let first = true;
@@ -641,11 +708,20 @@ if (live) {
     const dt = Math.min((now - last) / 1000, bodyConfig.live.maxDt);
     last = now;
     const f = wander.step(first ? 0 : dt);
+    react(f, dt);
+    Object.assign(report, { root: f.root, seat: f.seat, held: f.held }); // for the desktop check
     for (const [bone, q] of Object.entries(f.bones))
       if (humanOf[bone]) vrm.humanoid.getNormalizedBoneNode(humanOf[bone]).quaternion.set(...q);
     hips.position.copy(hipsRest).add(new THREE.Vector3(...f.hips));
-    vrm.scene.position.set(f.root.x, 0, f.root.z);
-    vrm.scene.rotation.y = THREE.MathUtils.degToRad(f.root.yaw);
+    vrm.scene.position.set(f.root.x, f.root.y, f.root.z);
+    // her facing about her up, then her swing in the screen's plane (held, she swings about her chest: body.js places
+    // her root for it)
+    vrm.scene.rotation.set(
+      0,
+      THREE.MathUtils.degToRad(f.root.yaw),
+      THREE.MathUtils.degToRad(f.root.roll),
+      "ZYX",
+    );
     travel.makeTranslation(vrm.scene.position.x, vrm.scene.position.y, vrm.scene.position.z);
     const { weights, gaze } = alive.step(dt);
     vrm.lookAt.yaw = gaze.yaw;

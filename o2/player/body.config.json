@@ -1,5 +1,5 @@
 {
-  "_": "Her body's numbers. idle, walk, lookUp, sitEdge: the timings and gait tables of her clips (assets/model_v2/build/clips.py), in seconds or frames at fps; each clip's pose amplitudes stay in body.js, line for line as clips.py writes them, so a change to a clip is made in clips.py, ported and proved again by the fixture; gait tables in degrees through one step of one leg, from heel strike (0); foot: her sole points from her ankle and toe (m). live drives her: maxDt caps a step (s). Walking: a spot nearer than minWalk (m) isn't worth a walk; brake (m) is where she starts slowing for one, down to slowest (share of her pace), and she is there within arrive (m); her stride is minStride of its full length when she barely moves and full by fullAt of her pace; a walk starts and ends with a foot at stopAt of its step (mid-stance: that ankle right under her, the other leg passing it), and stopping she brakes her step evenly into one, from no less than minCadence of her own pace and no harder than stopDecel (cycles/s^2) unless sent to a spot; she sets off once within walkWithin degrees of her heading; her step done, her planted foot is let go and she may turn, and her walk has settled once its weight is below settledAt; matchDistance plays her walk by how far her planted foot goes (1: her body moves evenly) rather than by time (0: her clip plays evenly). warp: sent to a spot, she fits the strides of her last steps (up to ahead of them) to land there, none shorter than least of itself. headLeadMax (degrees) is the most her head leads her body in a turn; breath is the breathing laid over moves without their own (degrees). springs: each changing quantity follows a critically damped spring, omega (1/s) its quickness, cap the most of a change it pulls on at once (speed and weights in shares, turn and head in degrees).",
+  "_": "Her body's numbers. idle, walk, lookUp, sitEdge: the timings and gait tables of her clips (assets/model_v2/build/clips.py), in seconds or frames at fps; poses: each move's amplitudes (degrees, metres); her moves are made here now, and the fixture proves the moves her Blender clips share still match them; gait tables in degrees through one step of one leg, from heel strike (0); foot: her sole points from her ankle and toe (m). live drives her: maxDt caps a step (s). Walking: a spot nearer than minWalk (m) isn't worth a walk; brake (m) is where she starts slowing for one, down to slowest (share of her pace), and she is there within arrive (m); her stride is minStride of its full length when she barely moves and full by fullAt of her pace; a walk starts and ends with a foot at stopAt of its step (mid-stance: that ankle right under her, the other leg passing it), and stopping she brakes her step evenly into one, from no less than minCadence of her own pace and no harder than stopDecel (cycles/s^2) unless sent to a spot; she sets off once within walkWithin degrees of her heading; her step done, her planted foot is let go and she may turn, and her walk has settled once its weight is below settledAt; matchDistance plays her walk by how far her planted foot goes (1: her body moves evenly) rather than by time (0: her clip plays evenly). warp: sent to a spot, she fits the strides of her last steps (up to ahead of them) to land there, none shorter than least of itself. headLeadMax (degrees) is the most her head leads her body in a turn; breath is the breathing laid over moves without their own (degrees). springs: each changing quantity follows a critically damped spring, omega (1/s) its quickness, cap the most of a change it pulls on at once (speed and weights in shares, turn and head in degrees). crouch: her knees bent with her feet on the floor (her legs solved again for the blend, coming in by solveBy of her crouch), hips down drop (m), leaning in spineLean and neck, arms reaching arm and elbow (degrees). sit: seatHeight (m) is how far her whole body drops so her seat is on her floor's edge (o2/export/seat_height.py); she lowers herself onto it once her crouch is past crouchBy, counts as seated past seated, and is seated within settle seconds; standing up runs the other way, rising from her crouch once her seat is under standBy; springs: her crouch's and seat's weights. held: she is held at her chest, chest m above her soles, which follows the pointer; her body swings under it as a pendulum of length pendulum (m) with damping (1/s), driven by the pointer's sideways acceleration read from a copy smoothed on pointer, shown never past maxRoll (degrees, a soft limit); a grab's offset from her chest closes on follow; pose: her dangle (degrees), laid over her on springs.held; her legs follow her swing late on springs.legs, at most legsMost degrees behind. fall: gravity (m/s^2); dropped, she keeps keep of the pointer's sideways speed and its upward speed, losing the sideways speed at air (1/s); she rights herself on right and straightens to land, upright once within upright degrees; dropped below her floor she rises onto it on rise; landing, her knees give: her crouch takes impulse x her landing speed (m/s) as its speed, so it dips at most most deep.",
   "fps": 24,
   "idle": {
     "period": 4
@@ -98,5 +98,137 @@
       }
     },
     "settledAt": 0.02
+  },
+  "poses": {
+    "idle": {
+      "swayX": 0.012,
+      "dropZ": -0.006,
+      "hipsYaw": -1.2,
+      "spineYaw": 0.6,
+      "chestBreath": -0.5,
+      "upperChestBreath": -0.6,
+      "upperChestYaw": 0.6,
+      "headRoll": 2,
+      "headRollPhase": 0.8,
+      "headNod": 1,
+      "armSwing": 1,
+      "armPhases": [1, 2]
+    },
+    "walk": {
+      "swayX": 0.015,
+      "hipsRoll": -6,
+      "hipsYaw": -2.5,
+      "spineLean": 3,
+      "spineRoll": 3,
+      "chestRoll": 3,
+      "chestYaw": 1.5,
+      "upperChestRoll": 2,
+      "neckLean": -2,
+      "headRoll": -2,
+      "armSwing": 15,
+      "elbowBend": -18,
+      "elbowSwing": 8
+    },
+    "lookUp": {
+      "dropZ": -0.004,
+      "chest": -2,
+      "upperChest": -4,
+      "neck": -8,
+      "head": -17
+    },
+    "sitEdge": {
+      "spineLean": 4,
+      "chestBreath": -0.5,
+      "upperChest": 3,
+      "upperChestBreath": -0.6,
+      "neck": -3,
+      "head": -3,
+      "headRoll": 2,
+      "headRollPhase": 0.8,
+      "thighSplay": 4,
+      "thigh": -88,
+      "shinL": 88,
+      "shinLSwing": 9,
+      "shinR": 86,
+      "shinRSwing": 2,
+      "shinRPhase": 1,
+      "foot": 15,
+      "arm": -8
+    }
+  },
+  "crouch": {
+    "drop": 0.22,
+    "spineLean": 18,
+    "neck": -8,
+    "arm": -20,
+    "elbow": -25
+  },
+  "sit": {
+    "seatHeight": 0.445,
+    "crouchBy": 0.8,
+    "standBy": 0.15,
+    "solveBy": 0.1,
+    "seated": 0.99,
+    "settle": 3.5,
+    "springs": {
+      "crouch": {
+        "omega": 6,
+        "cap": 0.25
+      },
+      "seat": {
+        "omega": 4.5,
+        "cap": 0.2
+      }
+    }
+  },
+  "held": {
+    "chest": 1.25,
+    "pendulum": 0.55,
+    "damping": 2.2,
+    "maxRoll": 35,
+    "follow": {
+      "omega": 9,
+      "cap": 1
+    },
+    "pointer": {
+      "omega": 30,
+      "cap": 1
+    },
+    "pose": {
+      "arm": 25,
+      "elbow": -20,
+      "thigh": -12,
+      "knee": 28,
+      "foot": 25,
+      "legsMost": 20
+    },
+    "springs": {
+      "held": {
+        "omega": 7,
+        "cap": 0.3
+      },
+      "legs": {
+        "omega": 6,
+        "cap": 30
+      }
+    }
+  },
+  "fall": {
+    "gravity": 9.81,
+    "keep": 0.6,
+    "air": 0.8,
+    "right": {
+      "omega": 5,
+      "cap": 20
+    },
+    "rise": {
+      "omega": 5,
+      "cap": 0.2
+    },
+    "land": {
+      "impulse": 1.5,
+      "most": 0.8
+    },
+    "upright": 0.5
   }
 }

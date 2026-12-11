@@ -1,9 +1,10 @@
 // Her wandering, and Ethan steering her. Left to herself she picks what to do next from weighted choices (stand a
-// while, look up, walk somewhere along her floor), each for a while; her face's own alive layer glances around on top.
+// while, look up, sit on her floor's edge, walk somewhere along her floor), each for a while; her face's own alive layer glances around on top.
 // A click or a key takes over at once, through her body's own blends, and once his last steer has played out and she
 // has stood as he left her for resumeAfter seconds, she wanders again.
 //
-// createWander({ body, config, random, bounds: [minX, maxX] }) → { step(dt), click(x), key(name, down), release(), doing }
+// createWander({ body, config, random, bounds: [minX, maxX] })
+//   → { step(dt), click(x), key(name, down), release(), grab(x, y), drag(x, y), drop(), doing }
 // step(dt) steps her body too and returns its frame; doing is her own current choice, or null while steered. bounds is
 // read each time it is needed, so the page can change it in place when the window resizes.
 
@@ -26,6 +27,7 @@ export function createWander({ body, config, random, bounds }) {
     left = choice.seconds ? between(choice.seconds) : Infinity;
     if (kind === "stand") body.stop();
     if (kind === "lookUp") body.lookUp();
+    if (kind === "sit") body.sit();
     if (kind === "walk") {
       const [lo, hi] = [bounds[0] + config.margin, bounds[1] - config.margin]; // read now: the window may have changed
       const way = random() < 0.5 ? -1 : 1;
@@ -52,6 +54,7 @@ export function createWander({ body, config, random, bounds }) {
         if (!body.busy) doing = null;
       } else if ((left -= dt) <= 0) {
         if (doing === "lookUp") body.stop();
+        if (doing === "sit") body.stand();
         doing = null;
       }
       return body.step(dt);
@@ -61,7 +64,8 @@ export function createWander({ body, config, random, bounds }) {
       steer();
       body.walkTo(clamp(x, bounds[0], bounds[1]));
     },
-    // arrows walk her while held (to her floor's edge at most), L looks up, Space stops her
+    // arrows walk her while held (to her floor's edge at most), L looks up, S sits her down or stands her up, Space
+    // stops her
     key(name, down) {
       if (name in ARROWS) {
         if (down) held.add(name);
@@ -77,10 +81,27 @@ export function createWander({ body, config, random, bounds }) {
         steer();
         body.lookUp();
       }
+      if (name === "s" || name === "S") {
+        steer();
+        if (body.sitting) body.stand();
+        else body.sit();
+      }
       if (name === " " || name === "Space") {
         steer();
         body.stop();
       }
+    },
+    // picked up at a point on her stage (metres: x along her floor, y up from it), moved, and let go
+    grab(x, y) {
+      steer();
+      body.grab(x, y);
+    },
+    drag(x, y) {
+      body.drag(x, y);
+    },
+    drop() {
+      steer();
+      body.drop();
     },
     // her window lost the keys: every held key is let go, as a keyup would
     release() {

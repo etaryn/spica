@@ -1,6 +1,6 @@
 # Orbit O2: live motion, her moving on a blank screen and on the desktop
 
-Design doc, 2026-12-11. Status: settled with Ethan (2026-12-11); M1 built and passed Ethan's gate (2026-12-11); M2a built (2026-12-11), waiting on Ethan's gate; M2b next.
+Design doc, 2026-12-11. Status: settled with Ethan (2026-12-11); M1 built and passed Ethan's gate (2026-12-11); M2a built and passed Ethan's gate (2026-12-11); M2b built (2026-12-11), waiting on Ethan's gate.
 
 ## Intent
 
@@ -144,14 +144,32 @@ pipeline moves to the live player, see below); held, she dangles and lands softl
 
 **M2a gate:** she lives on his desktop while he works, for a few minutes, without getting in the way.
 
-**M2b: she sits and is picked up.** Planned after M2a's gate.
-1. **She sits** on the taskbar's top edge with her legs over the taskbar (the window then reaches over the taskbar).
-   Sitting down and standing up are new live moves, made in `body.js`; her seated pose is the ported `sit_edge`.
-   The parka's seat shapes come in her export as morph targets, driven with her sitting.
-2. **Picked up:** Ethan drags her by the body. Held, she dangles: arms and legs hang and swing as she is moved, a
-   surprised face. Dropped, she falls to the taskbar, bends her knees as she lands and carries on. The window covers
-   the screen while she is held.
-3. If her frame time asks for it, the window shrinks to a box round her and moves with her.
+**M2b: she sits and is picked up.** Ethan, 2026-12-11: her window covers the whole screen, always (measured: about
+128 fps, 99% of frames within 16.7 ms, against about 150 for the strip).
+1. **Her window is the whole primary screen**, above the taskbar (`"pop-up-menu"`), one pixel short at the top so
+   Windows doesn't take it for a full-screen app. Her floor is still the taskbar's top edge, now a line inside the
+   window (`stage.js` takes where it is). Clicks still pass through everywhere but on her.
+2. **She sits** on the taskbar's top edge with her legs over the taskbar: she crouches, then lowers herself onto the
+   edge into her ported `sit_edge` pose, her whole body dropped by her seat height so her seat is on the edge; she
+   stands up the same way back. Both are new live moves in `body.js`, every change on critically damped springs as
+   in M1. Asked to walk or look while sitting, she stands up first. She sits on her own sometimes (a wander choice),
+   and `S` sits her or stands her up. The parka's seat shape (`sit_seat`, Blender-made, as in her clips) comes in her
+   export as a morph target, driven by how far she is seated.
+3. **Picked up:** Ethan drags her by the body (a press on her that moves past a few pixels; a press that doesn't is
+   the M2a click). Wherever he grabs, she is held at her chest. Held, she dangles: her body swings under the grab as
+   a damped pendulum driven by how the pointer moves, her legs and arms follow it late, and her face is surprised.
+   Dropped, she falls under gravity, keeping the pointer's sideways speed, rights herself as she falls, lands on the
+   taskbar's edge with her knees giving (an impulse on her crouch's spring) and carries on. Her window keeps the
+   pointer while she is held.
+
+As built: her seat height is measured from her Blender sitting pose (`o2/export/seat_height.py`: her shorts' lowest
+point under her seat, 0.445 m; her parka's hem drapes 3 cm lower, over the edge). She crouches only once her walk has
+settled, her legs solved again for the crouch so her feet stay planted. Held, her chest follows the pointer itself;
+only her swing's drive and the throw read a smoothed copy of it. Her swing's limit is soft. Falling, she straightens to
+land; landing past her floor's ends, she walks back in. Her hair swings with her body's swing, not with being carried
+(her springs' space follows her place). Sitting, her legs hang past the bottom of a screen with a 48 px taskbar: her
+feet are cut off there (the gate judges it). Whether her window stays above the taskbar after the taskbar is clicked can't be
+captured by the check (it sees only her page): the gate checks it.
 
 ### Her motion is live from now on
 
@@ -200,6 +218,20 @@ package, no downloads.
    for a 266.75 px target, her soles on the strip's bottom row; on her at her hips and off her at the corner, both read
    at once and through the live check; 148 fps with a pixel read every frame, 99% of frames within 16.6 ms, worst
    16.8 ms.
+8. **M2b:**
+   - Sent to sit from standing, she is seated (seat weight 0.99 or more, her root within 1 cm of her seat height
+     below the floor) within `sit.settle` seconds; told to stand, she is back on her feet, both soles on the floor.
+   - Sent to a spot while sitting, she stands up and walks there, stopping within 3 cm.
+   - Sitting down and standing up, also mid-walk and mid-look, are never jerkier than her own moves (sitting down and
+     standing up done alone join her own moves' limits).
+   - Held and dragged to and fro, her chest is within 2 cm of the grab once its offset has settled, and her swing
+     never passes `held.maxRoll`.
+   - Dropped from 3 m, she lands and stands still facing the screen within her fall's own time plus 2 s, on her floor.
+   Covered by `body.test.js` and `wander.test.js`. The desktop check: `S` seats her with her hips below the floor
+   line; a drag by synthetic pointer moves her and she lands at the new place. Measured 2026-12-11 on the primary screen
+   (a 1708x1066 window at 150%): `S` seats her and stands her up, a real drag (Electron input events) carried 300 px
+   held her and she landed 319 px along on her floor; 155 fps with a pixel read every frame, 99% of frames within
+   12.6 ms, worst 33.2 ms.
 
 ## Premortem
 
@@ -232,9 +264,9 @@ moved.
 ## Checks and runs
 
 `npm test` in `o2/` (the body, springs, wander, stage and face tests, and the server's); `npm run desktop -- --check`
-in `o2/` (the desktop window: her place, size, hit test, also after a GPU reset, and frame rate; saves
-`o2/renders/desktop.png`); `sh o2/export/run.sh` (export and its checks); and Blender runs for the fixtures
-(`body_fixture.py`, `spring_fixture.py`). No paid runs. Ethan judges at each gate by watching her live.
+in `o2/` (the desktop window: her place, size, hit test, also after a GPU reset, frame rate, sitting and standing
+with `S`, and a drag and drop; saves `o2/renders/desktop.png` and `desktop-seated.png`); `sh o2/export/run.sh` (export and its checks); and Blender runs for the fixtures
+(`body_fixture.py`, `spring_fixture.py`, and `seat_height.py` for her seat height). No paid runs. Ethan judges at each gate by watching her live.
 
 ## Out of scope
 

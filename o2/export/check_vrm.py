@@ -30,6 +30,8 @@ targets = {n["name"]: j["meshes"][n["mesh"]].get("extras", {}).get("targetNames"
 outfit = ("parka", "denim") if "parka" in targets else ("top", "belt", "skirt")  # the bought parka, or the code-built fallback
 for mesh in ("Body",) + outfit:
     assert "arms_down" in targets.get(mesh, []), f"{mesh} has no arms_down shape key"
+# Seated, her parka's seat is pushed out over what is under it: the player drives this shape by how far she sits.
+assert any("sit_seat" in t for t in targets.values()), "no mesh has the sit_seat shape key"
 look = json.loads((MODEL / "look.json").read_text())
 files = {v for e in look.values() for k, v in e.items() if k in ("lit", "shade", "lining_lit", "lining_shade")}
 absent = sorted(f for f in files if not (MODEL / "tex" / f).exists())

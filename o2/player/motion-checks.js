@@ -38,7 +38,7 @@ export function peakAcceleration(frames, from = 0) {
 // Each bone's limit: 1.25 times the most it accelerates in her moves done one at a time, from standing to standing.
 export function ownLimits(body) {
   // each move once on its own, from standing to standing: a walk to a spot (her turns there and back, setting off,
-  // arriving), a look up and back down, a walk one way let go once it is steady, and standing
+  // arriving), a look up and back down, a walk one way let go once it is steady, standing, and sitting down and up
   const alone = [
     peakAcceleration(run(body(), 10, [{ at: 0.5, run: (b) => b.walkTo(1.5) }])),
     peakAcceleration(
@@ -55,6 +55,13 @@ export function ownLimits(body) {
       4 * 60,
     ),
     peakAcceleration(run(body(), 8)),
+    // sitting down on her floor's edge and standing back up
+    peakAcceleration(
+      run(body(), 12, [
+        { at: 0.5, run: (b) => b.sit() },
+        { at: 6, run: (b) => b.stand() },
+      ]),
+    ),
   ];
   const FLOOR = 300; // degrees/s^2: below this a bone that barely moves in her own moves isn't jumping
   const limits = {};

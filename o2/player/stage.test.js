@@ -34,3 +34,15 @@ test("a window narrower than its edges leaves her a floor of one spot", () => {
   const s = desktopStage({ ...args, width: 200 });
   assert.deepEqual(s.bounds, [0, 0]);
 });
+
+test("with the floor inside the window, her soles are on that line", () => {
+  const s = desktopStage({ ...args, height: 1066, floorY: 1018 });
+  const floorFromTop = (s.centre[2] + s.height / 2) / s.metresPerPx; // the window's top is centre + height/2 above z=0
+  assert.ok(Math.abs(floorFromTop - 1018) < 1e-6);
+});
+
+test("a floor on the window's bottom is where it is unless given", () => {
+  const a = desktopStage(args);
+  const b = desktopStage({ ...args, floorY: args.height });
+  assert.deepEqual(a, b);
+});

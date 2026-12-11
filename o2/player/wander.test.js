@@ -91,3 +91,45 @@ test("when her window loses the keys, a held arrow is let go and she stops", () 
     `she walked on to ${x.toFixed(2)}, as if the arrow were still held`,
   );
 });
+
+test("S sits her down, and S again stands her up", () => {
+  const w = wander();
+  w.key("s", true);
+  let f;
+  for (let t = 0; t < bodyConfig.sit.settle + 1; t += DT) f = w.step(DT);
+  assert.ok(f.seat > bodyConfig.sit.seated, `seat ${f.seat}`);
+  w.key("s", false);
+  w.key("S", true);
+  for (let t = 0; t < bodyConfig.sit.settle + 1; t += DT) f = w.step(DT);
+  assert.ok(f.seat < 0.01, `seat ${f.seat}`);
+});
+
+test("picked up, she is held until dropped; she lands and in a while wanders again", () => {
+  const w = wander(5);
+  w.step(DT);
+  w.grab(0, bodyConfig.held.chest);
+  for (let t = 0; t < 1; t += DT) {
+    w.drag(0.5, 2);
+    assert.equal(w.step(DT).held, "held");
+  }
+  assert.equal(w.doing, null);
+  w.drop();
+  let wandered = false;
+  for (let t = 0; t < 20; t += DT) {
+    w.step(DT);
+    wandered ||= w.doing !== null;
+  }
+  assert.ok(wandered, "she never wandered again");
+});
+
+test("left to herself, she sometimes sits, and gets up again", () => {
+  const w = wander(11);
+  let sat = false;
+  let stood = false;
+  for (let t = 0; t < 300; t += DT) {
+    const f = w.step(DT);
+    sat ||= f.seat > bodyConfig.sit.seated;
+    stood ||= sat && f.seat < 0.01;
+  }
+  assert.ok(sat && stood, `sat ${sat}, stood again ${stood}`);
+});

@@ -1,5 +1,5 @@
 // Her body's moves, live: her clip functions from Blender (assets/model_v2/build/clips.py) ported one for one, so the walk and idle
-// are the ones already judged, and the conversion of their turns to the player's normalised humanoid bones. Pure: three's math
+// are the ones already judged, and her moves made live (crouching, being held), and the conversion of their turns to the player's normalised humanoid bones. Pure: three's math
 // only, no scene. A move is a function of time (or of its step's phase, for the walk) returning bone turns and a hips offset in her
 // own Blender axes (x right, y back, z up), each turn relative to the bone's parent and laid over her arms-down stance.
 //   const pose = moves.walk(rig, config, 0.25); const { bones, hips } = normalise(rig, pose)
@@ -136,19 +136,23 @@ function standingLegs(rig, turns, hips, at) {
 export const moves = {
   // She stands: a slow sway over her feet, breathing, her head drifting.
   idle(rig, config, t) {
+    const P = config.poses.idle;
     const s = t / config.idle.period;
     const sway = Math.sin(TAU * s);
     const breath = Math.sin(TAU * 2 * s);
-    const at = new Vector3(0.012 * sway, 0, -0.006);
-    const hips = turn("Y", -1.2 * sway);
+    const at = new Vector3(P.swayX * sway, 0, P.dropZ);
+    const hips = turn("Y", P.hipsYaw * sway);
     const turns = {
       [HIPS]: hips,
-      [SPINE]: turn("Y", 0.6 * sway),
-      [CHEST]: turn("X", -0.5 * breath),
-      [UPPER_CHEST]: mul(turn("X", -0.6 * breath), turn("Y", 0.6 * sway)),
-      [HEAD]: mul(turn("Z", 2 * Math.sin(TAU * s + 0.8)), turn("X", Math.sin(TAU * 2 * s))),
-      [B("L", "UpperArm")]: turn("X", Math.sin(TAU * s + 1)),
-      [B("R", "UpperArm")]: turn("X", Math.sin(TAU * s + 2)),
+      [SPINE]: turn("Y", P.spineYaw * sway),
+      [CHEST]: turn("X", P.chestBreath * breath),
+      [UPPER_CHEST]: mul(turn("X", P.upperChestBreath * breath), turn("Y", P.upperChestYaw * sway)),
+      [HEAD]: mul(
+        turn("Z", P.headRoll * Math.sin(TAU * s + P.headRollPhase)),
+        turn("X", P.headNod * Math.sin(TAU * 2 * s)),
+      ),
+      [B("L", "UpperArm")]: turn("X", P.armSwing * Math.sin(TAU * s + P.armPhases[0])),
+      [B("R", "UpperArm")]: turn("X", P.armSwing * Math.sin(TAU * s + P.armPhases[1])),
     };
     standingLegs(rig, turns, hips, at);
     return { turns, at };
@@ -157,22 +161,23 @@ export const moves = {
   // Her legs follow an ordinary human walk; her hips sit so the lowest foot just meets the ground. p: phase of one cycle.
   // Also gives each ankle, so the live body can keep a planted foot where it is.
   walk(rig, config, p) {
+    const P = config.poses.walk;
     p = ((p % 1) + 1) % 1;
     const c = Math.cos(TAU * p);
     const s = Math.sin(TAU * p);
-    const at = new Vector3(0.015 * s, 0, 0);
-    const hips = mul(turn("Z", -6 * c), turn("Y", -2.5 * s));
+    const at = new Vector3(P.swayX * s, 0, 0);
+    const hips = mul(turn("Z", P.hipsRoll * c), turn("Y", P.hipsYaw * s));
     const turns = {
       [HIPS]: hips,
-      [SPINE]: mul(turn("X", 3), turn("Z", 3 * c)),
-      [CHEST]: mul(turn("Z", 3 * c), turn("Y", 1.5 * s)),
-      [UPPER_CHEST]: turn("Z", 2 * c),
-      [NECK]: turn("X", -2),
-      [HEAD]: turn("Z", -2 * c),
-      [B("L", "UpperArm")]: turn("X", 15 * c),
-      [B("R", "UpperArm")]: turn("X", -15 * c),
-      [B("L", "LowerArm")]: turn("X", -18 + 8 * c),
-      [B("R", "LowerArm")]: turn("X", -18 - 8 * c),
+      [SPINE]: mul(turn("X", P.spineLean), turn("Z", P.spineRoll * c)),
+      [CHEST]: mul(turn("Z", P.chestRoll * c), turn("Y", P.chestYaw * s)),
+      [UPPER_CHEST]: turn("Z", P.upperChestRoll * c),
+      [NECK]: turn("X", P.neckLean),
+      [HEAD]: turn("Z", P.headRoll * c),
+      [B("L", "UpperArm")]: turn("X", P.armSwing * c),
+      [B("R", "UpperArm")]: turn("X", -P.armSwing * c),
+      [B("L", "LowerArm")]: turn("X", P.elbowBend + P.elbowSwing * c),
+      [B("R", "LowerArm")]: turn("X", P.elbowBend - P.elbowSwing * c),
     };
     const legs = [
       ["L", p],
@@ -189,14 +194,15 @@ export const moves = {
   lookUp(rig, config, t) {
     let rise = clamp((t - config.lookUp.delay) / config.lookUp.rise, 0, 1);
     rise = rise * rise * (3 - 2 * rise);
-    const at = new Vector3(0, 0, -0.004);
+    const P = config.poses.lookUp;
+    const at = new Vector3(0, 0, P.dropZ);
     const hips = new Quaternion();
     const turns = {
       [HIPS]: hips,
-      [CHEST]: turn("X", -2 * rise),
-      [UPPER_CHEST]: turn("X", -4 * rise),
-      [NECK]: turn("X", -8 * rise),
-      [HEAD]: turn("X", -17 * rise),
+      [CHEST]: turn("X", P.chest * rise),
+      [UPPER_CHEST]: turn("X", P.upperChest * rise),
+      [NECK]: turn("X", P.neck * rise),
+      [HEAD]: turn("X", P.head * rise),
     };
     standingLegs(rig, turns, hips, at);
     return { turns, at };
@@ -204,25 +210,65 @@ export const moves = {
 
   // She sits on an edge, shins hanging, hands beside her hips, one foot swinging slowly.
   sitEdge(_rig, config, t) {
+    const P = config.poses.sitEdge;
     const s = t / config.sitEdge.period;
     const breath = Math.sin(TAU * 2 * s);
     const turns = {
       [HIPS]: new Quaternion(),
-      [SPINE]: turn("X", 4),
-      [CHEST]: turn("X", -0.5 * breath),
-      [UPPER_CHEST]: turn("X", 3 - 0.6 * breath),
-      [NECK]: turn("X", -3),
-      [HEAD]: mul(turn("X", -3), turn("Z", 2 * Math.sin(TAU * s + 0.8))),
-      [B("L", "UpperLeg")]: mul(turn("Z", 4), turn("X", -88)),
-      [B("R", "UpperLeg")]: mul(turn("Z", -4), turn("X", -88)),
-      [B("L", "LowerLeg")]: turn("X", 88 + 9 * Math.sin(TAU * s)),
-      [B("R", "LowerLeg")]: turn("X", 86 + 2 * Math.sin(TAU * s + 1)),
-      [B("L", "Foot")]: turn("X", 15),
-      [B("R", "Foot")]: turn("X", 15),
-      [B("L", "UpperArm")]: turn("X", -8),
-      [B("R", "UpperArm")]: turn("X", -8),
+      [SPINE]: turn("X", P.spineLean),
+      [CHEST]: turn("X", P.chestBreath * breath),
+      [UPPER_CHEST]: turn("X", P.upperChest + P.upperChestBreath * breath),
+      [NECK]: turn("X", P.neck),
+      [HEAD]: mul(turn("X", P.head), turn("Z", P.headRoll * Math.sin(TAU * s + P.headRollPhase))),
+      [B("L", "UpperLeg")]: mul(turn("Z", P.thighSplay), turn("X", P.thigh)),
+      [B("R", "UpperLeg")]: mul(turn("Z", -P.thighSplay), turn("X", P.thigh)),
+      [B("L", "LowerLeg")]: turn("X", P.shinL + P.shinLSwing * Math.sin(TAU * s)),
+      [B("R", "LowerLeg")]: turn("X", P.shinR + P.shinRSwing * Math.sin(TAU * s + P.shinRPhase)),
+      [B("L", "Foot")]: turn("X", P.foot),
+      [B("R", "Foot")]: turn("X", P.foot),
+      [B("L", "UpperArm")]: turn("X", P.arm),
+      [B("R", "UpperArm")]: turn("X", P.arm),
     };
     return { turns, at: new Vector3(0, 0, -config.sitEdge.drop) };
+  },
+
+  // She crouches, her feet where they stand: her hips down, leaning in, her hands reaching forward for the edge. Laid
+  // over another pose, her legs are solved again for the blend (standingLegs), or her feet would lift mid-way.
+  crouch(rig, config) {
+    const P = config.crouch;
+    const at = new Vector3(0, 0, -P.drop);
+    const hips = new Quaternion();
+    const turns = {
+      [HIPS]: hips,
+      [SPINE]: turn("X", P.spineLean),
+      [NECK]: turn("X", P.neck),
+      [B("L", "UpperArm")]: turn("X", P.arm),
+      [B("R", "UpperArm")]: turn("X", P.arm),
+      [B("L", "LowerArm")]: turn("X", P.elbow),
+      [B("R", "LowerArm")]: turn("X", P.elbow),
+    };
+    standingLegs(rig, turns, hips, at);
+    return { turns, at };
+  },
+
+  // She dangles, held at her chest: her arms a little out, her knees bent, her toes pointed, her legs `lag` degrees
+  // behind her swing (about her back axis).
+  held(rig, config, lag = 0) {
+    const P = config.held.pose;
+    const turns = {
+      [HIPS]: new Quaternion(),
+      [B("L", "UpperArm")]: turn("Y", -P.arm),
+      [B("R", "UpperArm")]: turn("Y", P.arm),
+      [B("L", "LowerArm")]: turn("X", P.elbow),
+      [B("R", "LowerArm")]: turn("X", P.elbow),
+      [B("L", "UpperLeg")]: mul(turn("Y", lag), turn("X", P.thigh)),
+      [B("R", "UpperLeg")]: mul(turn("Y", lag), turn("X", P.thigh)),
+      [B("L", "LowerLeg")]: turn("X", P.knee),
+      [B("R", "LowerLeg")]: turn("X", P.knee),
+      [B("L", "Foot")]: turn("X", P.foot),
+      [B("R", "Foot")]: turn("X", P.foot),
+    };
+    return { turns, at: new Vector3() };
   },
 };
 
@@ -276,11 +322,16 @@ function blend(a, b, w) {
 
 // A critically damped spring toward a target, its pull capped: what it drives never jumps, in value or in speed, and
 // changes no faster than omega^2 x cap allows (the standard smoothing spring; the cap bounds its pull on a big change).
+// It steps in pieces of at most FOLLOW_STEP / omega seconds: stepped whole, a quick spring overshoots on a slow frame.
+const FOLLOW_STEP = 0.25;
 function follow(state, key, target, { omega, cap }, dt) {
   const v = `${key}Vel`;
-  const pull = omega * omega * clamp(target - state[key], -cap, cap) - 2 * omega * state[v];
-  state[v] += pull * dt;
-  state[key] += state[v] * dt;
+  const n = Math.max(1, Math.ceil((omega * dt) / FOLLOW_STEP));
+  for (let i = 0; i < n; i++) {
+    const pull = omega * omega * clamp(target - state[key], -cap, cap) - 2 * omega * state[v];
+    state[v] += (pull * dt) / n;
+    state[key] += (state[v] * dt) / n;
+  }
 }
 // A limit that bends rather than stops: about x near 0, never past most.
 const soft = (x, most) => most * Math.tanh(x / most);
@@ -291,16 +342,18 @@ const placed = (v, yaw, root) => {
 };
 
 // Her body, live. She stands (breathing and swaying), walks across the floor (x, metres; facing +90 walks toward +x, 0 faces the
-// screen), looks up, and changes between them without a jump:
+// screen), looks up, sits on her floor's edge (crouching, then lowering herself onto it), is picked up (grab, drag, drop:
+// held at her chest she swings as a pendulum; dropped she falls, lands with her knees giving, and walks back in if past
+// `bounds`), and changes between them without a jump:
 // - every quantity that changes (her walking speed, how much walk and look are in her pose, her facing, her head's lead) follows
 //   a capped critically damped spring, from wherever it is;
 // - a walk starts and stops at mid-stance, the leg configuration nearest standing, its stride shortening as she slows, so it
 //   grows out of standing and settles back into it; sent to a spot, her last step is fitted to the distance left;
 // - her ground travel comes from her planted foot (it stays where it is in the world and she moves over it), so her feet cannot
 //   slide, whatever the speed; she turns once her walk has settled, about her own centre, her head leading.
-// step(dt) returns her normalised bones and hips offset (normalise), her root ({ x, z, yaw in degrees }), which foot is planted
-// and where her ankles are in the world (player axes).
-export function createBody({ rig, config }) {
+// step(dt) returns her normalised bones and hips offset (normalise), her root ({ x, y, z, yaw and roll in degrees }), which foot is
+// planted, where her ankles are in the world (player axes), how far she sits (seat) and whether she is held (held).
+export function createBody({ rig, config, bounds = [-Infinity, Infinity] }) {
   const L = config.live;
   const S = L.springs;
   const cycle = config.walk.cycleFrames / config.fps; // seconds per walk cycle at her own pace
@@ -369,6 +422,45 @@ export function createBody({ rig, config }) {
     yawVel: 0,
     head: 0,
     headVel: 0,
+    // sitting: whether she is asked to sit, how far she crouches and how far she sits, and what she was asked to do
+    // while sitting, which waits until she is on her feet
+    sitTarget: 0,
+    crouch: 0,
+    crouchVel: 0,
+    seat: 0,
+    seatVel: 0,
+    after: null,
+    // held: null, "held" or "falling"; g the pointer, p a smoothed copy of it (for its speed and acceleration), off
+    // the grab's offset from her chest, c her chest, theta her swing (radians, as a pendulum) and roll it as shown
+    // (degrees), v her speed falling, heldW her dangle's weight, legs her legs' swing, lift how far below her floor
+    // she was dropped
+    held: null,
+    gx: 0,
+    gy: 0,
+    px: 0,
+    pxVel: 0,
+    py: 0,
+    pyVel: 0,
+    lastPxVel: 0,
+    offX: 0,
+    offXVel: 0,
+    offY: 0,
+    offYVel: 0,
+    cx: 0,
+    cy: 0,
+    theta: 0,
+    thetaVel: 0,
+    roll: 0,
+    rollVel: 0,
+    vx: 0,
+    vy: 0,
+    heldW: 0,
+    heldWVel: 0,
+    legs: 0,
+    legsVel: 0,
+    lift: 0,
+    liftVel: 0,
+    seatDrops: true, // her seat drops her body; not what is left of it after she is picked up, which only fades
   };
   // Where a walk sent to a spot ends. Her planted foot is pinned, so where she stops is set at her heel strikes: each stance
   // carries her as far as its foot travels back under her, and the last foot to land comes to rest under her. She plans the
@@ -451,7 +543,7 @@ export function createBody({ rig, config }) {
       s.heading = 90 * s.dir;
       want = 1;
     }
-    if (s.mode === "stand") s.heading = 0; // she faces the screen when she stands
+    if (s.mode === "stand" || s.mode === "sit" || s.mode === "held") s.heading = 0; // she faces the screen
     if (Math.abs(s.heading - s.yaw) > L.walkWithin) want = 0; // turn first, then set off
     follow(s, "warp", warpTo, S.warp, dt);
     follow(s, "speed", want, S.speed, dt);
@@ -506,13 +598,92 @@ export function createBody({ rig, config }) {
     follow(s, "walk", s.walking ? 1 : 0, S.walk, dt);
     follow(s, "look", s.lookTarget, S.look, dt);
     for (const key of ["walk", "look", "speed"]) settle(key);
+    // Sitting: she crouches, then lowers herself onto the edge once her crouch is deep enough; her crouch stays under
+    // her seat while she sits, so standing up runs back through it.
+    const SIT = config.sit;
+    const sitting = s.sitTarget === 1;
+    // she crouches once she has stopped walking, and rises from it once she is nearly off the edge
+    const still = !s.walking && s.walk <= L.settledAt;
+    follow(s, "crouch", (sitting && still) || s.seat > SIT.standBy ? 1 : 0, SIT.springs.crouch, dt);
+    follow(
+      s,
+      "seat",
+      sitting && (s.crouch > SIT.crouchBy || s.seat > OFF) ? 1 : 0,
+      SIT.springs.seat,
+      dt,
+    );
+    for (const key of ["crouch", "seat"]) settle(key);
+    const crouch = clamp(s.crouch, 0, 1);
+    const seat = clamp(s.seat, 0, 1);
+    if (s.after && !sitting && seat === 0 && crouch === 0) {
+      const { name, args } = s.after;
+      s.after = null;
+      api[name](...args);
+    }
     const walkWeight = clamp(clamp(s.walk, 0, 1) * stride(s.speed) * s.warp, 0, 1);
     const look = clamp(s.look, 0, 1);
 
     // Her pose: standing, a look laid over it, her walk over that.
     const standing = moves.idle(rig, config, s.t);
-    const still = blend(standing, moves.lookUp(rig, config, s.lookT), look);
-    let pose = blend(still, moves.walk(rig, config, s.phase), walkWeight);
+    const upright = blend(standing, moves.lookUp(rig, config, s.lookT), look);
+    let pose = blend(upright, moves.walk(rig, config, s.phase), walkWeight);
+    if (crouch > 0) {
+      // she crouches only standing still; her legs solved for the blend come in over the start of her crouch, so the
+      // last of her walk fading out doesn't jump
+      pose = blend(pose, moves.crouch(rig, config), crouch);
+      const solved = { turns: { ...pose.turns }, at: pose.at };
+      standingLegs(rig, solved.turns, solved.turns[HIPS], solved.at);
+      pose = blend(pose, solved, clamp(crouch / SIT.solveBy, 0, 1));
+    }
+    pose = blend(pose, moves.sitEdge(rig, config, s.t), seat);
+
+    // Held, she hangs from her chest and swings under it as a pendulum driven by the pointer's sideways acceleration;
+    // dropped, she falls with the speed the pointer gave her, rights herself and lands with her knees giving.
+    const H = config.held;
+    const F = config.fall;
+    if (s.held === "held" && dt > 0) {
+      follow(s, "px", s.gx, H.pointer, dt);
+      follow(s, "py", s.gy, H.pointer, dt);
+      const ax = (s.pxVel - s.lastPxVel) / dt;
+      s.lastPxVel = s.pxVel;
+      const swing =
+        -(F.gravity / H.pendulum) * Math.sin(s.theta) -
+        H.damping * s.thetaVel -
+        (ax / H.pendulum) * Math.cos(s.theta);
+      s.thetaVel += swing * dt;
+      s.theta += s.thetaVel * dt;
+      const roll = soft((s.theta * 180) / Math.PI, H.maxRoll);
+      s.rollVel = (roll - s.roll) / dt;
+      s.roll = roll;
+      follow(s, "offX", 0, H.follow, dt);
+      follow(s, "offY", 0, H.follow, dt);
+      s.cx = s.gx - s.offX;
+      s.cy = s.gy - s.offY;
+    } else if (s.held === "falling") {
+      s.vy -= F.gravity * dt;
+      s.vx *= Math.exp(-F.air * dt);
+      s.cx += s.vx * dt;
+      s.cy += s.vy * dt;
+    }
+    if (s.held !== "held") follow(s, "roll", 0, F.right, dt);
+    follow(s, "heldW", s.held === "held" ? 1 : 0, H.springs.held, dt);
+    follow(s, "legs", s.roll, H.springs.legs, dt);
+    follow(s, "lift", 0, F.rise, dt);
+    for (const key of ["heldW", "roll", "lift"]) settle(key);
+    if (s.held) {
+      const r = (s.roll * Math.PI) / 180;
+      root.x = s.cx + Math.sin(r) * H.chest;
+      root.y = s.cy - Math.cos(r) * H.chest;
+      if (s.held === "falling" && root.y <= 0) {
+        // her knees give with her landing speed: a critically damped spring's dip is its starting speed / (omega e)
+        const most = F.land.most * config.sit.springs.crouch.omega * Math.E;
+        s.crouchVel = Math.min(F.land.impulse * -s.vy, most);
+        landed(0); // she lands on her floor, not where this frame's step took her through it
+      }
+    } else root.y = s.lift - (s.seatDrops ? SIT.seatHeight * seat : 0); // sitting, her body drops onto the edge
+    const heldW = clamp(s.heldW, 0, 1);
+    if (heldW > 0)
+      pose = blend(pose, moves.held(rig, config, soft(s.roll - s.legs, H.pose.legsMost)), heldW);
     // breathing under the moves that have none of their own (standing has it)
     const breathing = 1 - (1 - look) * (1 - walkWeight);
     const breath = Math.sin((TAU * 2 * s.t) / config.idle.period) * breathing;
@@ -540,7 +711,7 @@ export function createBody({ rig, config }) {
         // the other heel struck during this frame: the old foot carries her up to the strike, the new one after it
         const strike = ankles(
           rig,
-          blend(still, moves.walk(rig, config, foot === 0 ? 0.5 : 0), walkWeight),
+          blend(upright, moves.walk(rig, config, foot === 0 ? 0.5 : 0), walkWeight),
         );
         shift(at, placed(strike[foot], s.yaw, root));
         foot = 1 - foot;
@@ -554,7 +725,9 @@ export function createBody({ rig, config }) {
 
     last = {
       ...normalise(rig, pose),
-      root: { x: root.x, z: root.z, yaw: s.yaw },
+      root: { x: root.x, y: root.y, z: root.z, yaw: s.yaw, roll: s.roll },
+      held: s.held, // "held", "falling" or null
+      seat: s.seat, // how far she sits
       planted: s.planted,
       feet: world.map((p) => [p.x, p.y, p.z]),
       speed: s.speed,
@@ -565,11 +738,31 @@ export function createBody({ rig, config }) {
     return last;
   }
 
-  return {
+  // on her floor again, after a fall or dropped `below` it: she stands, and walks back in if she is past its ends
+  function landed(below) {
+    s.lift = below;
+    s.seatDrops = false;
+    s.liftVel = 0;
+    root.y = s.lift;
+    s.held = null;
+    s.mode = "stand";
+    s.vx = s.vy = 0;
+    const inside = clamp(root.x, bounds[0], bounds[1]);
+    if (inside !== root.x) api.walkTo(inside);
+  }
+  // asked to move while sitting, she stands up first and does it once she is on her feet
+  const seated = (name, args) => {
+    if (!s.sitTarget && s.seat <= OFF && s.crouch <= OFF) return false;
+    s.after = { name, args };
+    api.stand();
+    return true;
+  };
+  const api = {
     step,
     state: () => last,
     // walk to a spot on the floor and face the screen there
     walkTo(x) {
+      if (s.held || seated("walkTo", [x])) return; // held, she can't walk
       if (Math.abs(x - root.x) < L.minWalk && s.mode === "stand") return;
       s.mode = "walkTo";
       s.goal = x;
@@ -578,24 +771,105 @@ export function createBody({ rig, config }) {
     },
     // walk one way (-1 or +1) until told otherwise; 0 stops
     walkDir(dir) {
+      if (s.held) return;
+      if (!dir && s.after) return void (s.after = null); // the arrow let go before she was up
+      if (dir && seated("walkDir", [dir])) return;
       s.mode = dir ? "walkDir" : "stand";
       if (dir) s.dir = dir;
       setLook(0);
     },
     lookUp() {
+      if (s.held || seated("lookUp", [])) return;
       s.mode = "stand";
       setLook(1);
     },
+    // stops what she is doing; sitting, she stays sat
     stop() {
+      if (s.held) return;
+      s.after = null;
+      if (s.sitTarget) return;
       s.mode = "stand";
       setLook(0);
+    },
+    // sit on her floor's edge where she is, and stand back up
+    sit() {
+      if (s.held) return;
+      s.after = null;
+      s.seatDrops = true;
+      s.mode = "sit";
+      s.sitTarget = 1;
+      setLook(0);
+    },
+    stand() {
+      if (s.held) return;
+      s.sitTarget = 0;
+      if (s.mode === "sit") s.mode = "stand";
+    },
+    // picked up at a point (metres: x along her floor, y up from it), moved there, and let go
+    grab(x, y) {
+      const r = (s.roll * Math.PI) / 180;
+      const chest = [
+        root.x - Math.sin(r) * config.held.chest,
+        root.y + Math.cos(r) * config.held.chest,
+      ];
+      Object.assign(s, {
+        held: "held",
+        mode: "held",
+        sitTarget: 0,
+        after: null,
+        walking: false,
+        pin: null,
+      });
+      setLook(0);
+      Object.assign(s, { gx: x, gy: y, px: x, py: y, pxVel: 0, pyVel: 0, lastPxVel: 0 });
+      Object.assign(s, { offX: x - chest[0], offY: y - chest[1], offXVel: 0, offYVel: 0 });
+      // her swing carries on from how she hangs now
+      const shown = clamp(s.roll / config.held.maxRoll, -0.999, 0.999);
+      s.theta = (config.held.maxRoll * Math.atanh(shown) * Math.PI) / 180;
+      s.thetaVel = (s.rollVel * Math.PI) / 180;
+    },
+    drag(x, y) {
+      if (s.held !== "held") return;
+      s.gx = x;
+      s.gy = y;
+    },
+    drop() {
+      if (s.held !== "held") return;
+      const r = (s.roll * Math.PI) / 180;
+      const y = s.cy - Math.cos(r) * config.held.chest;
+      s.vx = s.pxVel * config.fall.keep;
+      s.vy = s.pyVel * config.fall.keep;
+      s.held = "falling";
+      if (y <= 0) landed(y); // below her floor: she rises onto it
+    },
+    // whether she is sitting or sitting down
+    get sitting() {
+      return s.sitTarget === 1;
+    },
+    // how far she sits, 0 to 1
+    get seated() {
+      return s.seat;
     },
     // where she is and whether she is still doing something, for choosing her next move
     get x() {
       return root.x;
     },
+    // sitting settled counts as still; sitting down or standing up doesn't
     get busy() {
-      return s.mode !== "stand" || s.walking || s.walk > L.settledAt || Math.abs(s.yaw) > 1;
+      const moving = s.mode !== "stand" && s.mode !== "sit";
+      const settling = s.sitTarget ? s.seat < config.sit.seated : s.seat > OFF || s.crouch > OFF;
+      const held =
+        s.held !== null || s.heldW > OFF || Math.abs(s.roll) > config.fall.upright || s.lift < -OFF;
+      return (
+        moving ||
+        settling ||
+        held ||
+        !!s.after ||
+        s.walking ||
+        s.walk > L.settledAt ||
+        Math.abs(s.yaw) > 1
+      );
     },
   };
+  return api;
 }
